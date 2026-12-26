@@ -749,6 +749,16 @@
       \code{"009909909909909904206802"} on \samp{aarch64}.  Decimal
       conversions of finite numbers now use the C runtime
       (\abbr{UCRT}), with exact ties rounded to even.
+
+      \item On Windows, \code{sprintf("\%a", x)} for a normal number
+      now always starts with \code{0x1}, as C requires a nonzero leading
+      digit, and its exponent has no leading zero.  Both came from
+      logarithms, which can round:
+      \code{sprintf("\%a", .Machine$double.xmax)} gave
+      \code{"0x0.fffffffffffff8p+1024"} on \samp{aarch64}, and on
+      \samp{x86_64} \code{sprintf("\%a", 2^-1008)} gave
+      \code{"0x2p-1009"} and, on some machines,
+      \code{sprintf("\%a", 2^999)} gave \code{"0x1p+0999"}.
     }
   }
 }

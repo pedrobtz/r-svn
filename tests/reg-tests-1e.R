@@ -5021,6 +5021,24 @@ stopifnot(exprs = {
 })
 
 
+## sprintf("%a") on Windows (trio) took the leading digit and the
+## exponent's length from logarithms, which can round: DBL_MAX gave
+## 0x0.fffffffffffff8p+1024 on aarch64, and on x86_64 2^-1008 gave
+## 0x2p-1009 and, on some machines, 2^999 gave 0x1p+0999
+k <- -1022:1023
+x <- c(2^k, 2^k * (2 - 2^-52), 2^k * (1 + 2^-52)) # the ends of each binade
+x <- c(x, -x)
+s <- sprintf("%a", x)
+stopifnot(identical(as.numeric(s), x))
+if(.Platform$OS.type == "windows") # where R formats these itself
+    stopifnot(exprs = {
+        grepl("^-?0x1(\\.[0-9a-f]*[1-9a-f])?p[-+](0|[1-9][0-9]*)$", s)
+        identical(sprintf("%a", c(.Machine$double.xmax, 1, 2^999, -2^-999)),
+                  c("0x1.fffffffffffffp+1023", "0x1p+0", "0x1p+999",
+                    "-0x1p-999"))
+    })
+
+
 
 
 ## keep at end

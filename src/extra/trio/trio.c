@@ -3187,6 +3187,23 @@ TRIO_ARGS6((self, number, flags, width, precision, base),
 	      //workNumber = number / trio_pow(dblBase, (trio_long_double_t)exponent);
 	    }
 	  number = workNumber;
+	  /*
+	   * R modification: the logarithm can round to the wrong side of
+	   * an integer: up for DBL_MAX where long double is double, which
+	   * left number below 1 and wrote 0x0.fffffffffffff8p+1024, or down
+	   * for 2^-1008 with the x87 long double, which wrote 0x2p-1009.
+	   * Bring it into [1, 16): scaling by 16 is exact.
+	   */
+	  if (isHex) {
+	    if (number < 1.0) {
+	      number *= dblBase;
+	      exponent--;
+	    } else if (number >= dblBase) {
+	      number /= dblBase;
+	      exponent++;
+	    }
+	  }
+	  /* end of R modification */
 	  isExponentNegative = (exponent < 0);
 	  uExponent = (isExponentNegative) ? -exponent : exponent;
 	  if (isHex) {
@@ -3441,10 +3458,18 @@ TRIO_ARGS6((self, number, flags, width, precision, base),
   exponentDigits = 0;
   if (flags & FLAGS_FLOAT_E)
     {
-      exponentDigits = (uExponent == 0)
-	? 1
-	: (int)trio_ceil(TrioLogarithm((double)(uExponent + 1),
-				       (isHex) ? 10 : base));
+      /*
+       * R modification: count the digits of the exponent exactly.  The
+       * logarithm used before can round up as well: log10l(1000) did on
+       * some x86_64 machines (and under Rosetta 2's x87 emulation),
+       * which wrote 2^999 as 0x1p+0999.
+       */
+      int exponentRadix = (isHex) ? 10 : base;
+      unsigned int e = uExponent;
+
+      for (exponentDigits = 1; e >= (unsigned int)exponentRadix; exponentDigits++)
+	e /= exponentRadix;
+      /* end of R modification */
     }
   requireTwoDigitExponent = ((base == BASE_DECIMAL) && (exponentDigits == 1));
   if (exponentDigits > 0)
