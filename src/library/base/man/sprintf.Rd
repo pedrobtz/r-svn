@@ -124,14 +124,18 @@ gettextf(fmt, \dots, domain = NULL, trim = TRUE)
     \item{\code{-}}{Left adjustment of converted argument in its field.}
     \item{\code{+}}{Always print number with sign: by default only
       negative numbers are printed with a sign.}
-    \item{a space}{Prefix a space if the first character is not a sign.}
+    \item{a space}{Prefix a space if the first character is not a sign.
+      Like \code{+}, this does not apply to \code{o}, \code{x} and
+      \code{X}, which convert as unsigned.}
     \item{\code{0}}{For numbers, pad to the field width with leading
       zeros. For characters, this zero-pads on some platforms and is
       ignored on others.}
     \item{\code{#}}{specifies \dQuote{alternate output} for numbers, its
       action depending on the type:
       For \code{x} or \code{X}, \code{0x} or \code{0X} will be prefixed
-      to a non-zero result.  For \code{e}, \code{e}, \code{f}, \code{g}
+      to a non-zero result.  For \code{o}, the precision is increased
+      where needed to make the first digit a zero.  For \code{e},
+      \code{e}, \code{f}, \code{g}
       and \code{G}, the output will always have a decimal point; for
       \code{g} and \code{G}, trailing zeros will not be removed.
     }

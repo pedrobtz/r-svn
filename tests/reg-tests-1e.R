@@ -5006,6 +5006,92 @@ stopifnot(exprs = {
 ## same results as before, which took 2-4 times as long for the tenth name
 
 
+## On Windows, sprintf() and format() lost digits from about the 16th
+## significant one: trio converted in long double, which is double on
+## aarch64, and was not exact on x86_64 either
+pows <- function(b, n) { # the decimal digits of b^(1:n)
+    d <- 1 # one digit per element, least significant first
+    s <- character(n)
+    for(k in seq_len(n)) {
+        d <- c(d * b, 0)
+        while(any(d >= 10)) d <- d %% 10 + c(0, d[-length(d)] %/% 10)
+        if(d[length(d)] == 0) d <- d[-length(d)]
+        s[k] <- paste(rev(d), collapse = "")
+    }
+    s
+}
+k <- 1:1074
+five <- pows(5, 1074) # 2^-k is 5^k / 10^k
+stopifnot(exprs = {
+    identical(sprintf("%.0f", 2^(1:1023)), pows(2, 1023))
+    identical(sprintf(paste0("%.", k, "f"), 2^-k),
+              paste0("0.", strrep("0", k - nchar(five)), five))
+    identical(sprintf("%.0f", c(2^53 - 1, 4517236603617279, 1e23)),
+              c("9007199254740991", "4517236603617279",
+                "99999999999999991611392"))
+    identical(sprintf("%.17g", c(0.1, 1/3, .Machine$double.xmax,
+                                 .Machine$double.xmin, 2^-1074)),
+              c("0.10000000000000001", "0.33333333333333331",
+                "1.7976931348623157e+308", "2.2250738585072014e-308",
+                "4.9406564584124654e-324"))
+    identical(sprintf("%.20e", 0.1), "1.00000000000000005551e-01")
+    identical(sprintf("%.30f", 0.1), "0.100000000000000005551115123126")
+    identical(format(c(0.1, 2/3), digits = 17),
+              c("0.10000000000000001", "0.66666666666666663"))
+    identical(deparse(0.1, control = "digits17"), "0.10000000000000001")
+    ## exact ties go to even, as in C
+    identical(sprintf("%.0f", c(0.5, 1.5, 2.5, -2.5)), c("0", "2", "2", "-2"))
+    identical(sprintf("%.2f", c(0.125, 0.375)), c("0.12", "0.38"))
+    ## flags, width and precision as before
+    identical(sprintf("%5.1f|%-8.3e|%+g|% g|%#.0f|%08.2f|%G|%E|%#g",
+                      pi, pi, pi, pi, 1, -1, 1e-5, 1, 1),
+              "  3.1|3.142e+00|+3.14159| 3.14159|1.|-0001.00|1E-05|1.000000E+00|1.00000")
+})
+
+
+## sprintf("%a") on Windows (trio) took the leading digit and the
+## exponent's length from logarithms, which can round: DBL_MAX gave
+## 0x0.fffffffffffff8p+1024 on aarch64, and on x86_64 2^-1008 gave
+## 0x2p-1009 and, on some machines, 2^999 gave 0x1p+0999
+k <- -1022:1023
+x <- c(2^k, 2^k * (2 - 2^-52), 2^k * (1 + 2^-52)) # the ends of each binade
+x <- c(x, -x)
+s <- sprintf("%a", x)
+stopifnot(identical(as.numeric(s), x))
+if(.Platform$OS.type == "windows") # where R formats these itself
+    stopifnot(exprs = {
+        grepl("^-?0x1(\\.[0-9a-f]*[1-9a-f])?p[-+](0|[1-9][0-9]*)$", s)
+        identical(sprintf("%a", c(.Machine$double.xmax, 1, 2^999, -2^-999)),
+                  c("0x1.fffffffffffffp+1023", "0x1p+0", "0x1p+999",
+                    "-0x1p-999"))
+    })
+
+
+## sprintf() on Windows (trio) applied the space flag to %o, %x and %X,
+## which C99 applies, as the + flag, to signed conversions only
+stopifnot(exprs = {
+    identical(sprintf(c("% x", "% X", "% o", "%+x", "% #x"), 255L),
+              c("ff", "FF", "377", "ff", "0xff"))
+    identical(sprintf(c("%- 5x|", "% 05x", "% 5x", "% .3x"), 255L),
+              c("ff   |", "000ff", "   ff", "0ff"))
+    identical(sprintf("% x", c(0L, -1L)), c("0", "ffffffff"))
+    identical(sprintf(c("% d", "% i", "% 5d", "%- 5d|"), 255L),
+              c(" 255", " 255", "  255", " 255 |"))
+})
+
+
+## sprintf() on Windows (trio) wrote an extra 0 for %#o with a precision
+## when left adjusting: "%-#.3o" gave "0001" for 1L
+stopifnot(exprs = {
+    identical(sprintf(c("%-#.2o|", "%-#.3o|", "%-#6.3o|", "%-#.3o|"),
+                      c(1L, 1L, 8L, 512L)),
+              c("01|", "001|", "010   |", "01000|"))
+    identical(sprintf(c("%#.2o", "%#.3o", "%#6.3o", "%#o", "%-#o|", "%#.0o"),
+                      c(1L, 1L, 8L, 8L, 8L, 0L)),
+              c("01", "001", "   010", "010", "010|", "0"))
+})
+
+
 
 
 ## keep at end
