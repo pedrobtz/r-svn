@@ -2434,7 +2434,9 @@ TRIO_ARGS6((self, number, flags, width, precision, base),
   if (flags & FLAGS_UNSIGNED)
     {
       isNegative = FALSE;
-      flags &= ~FLAGS_SHOWSIGN;
+      /* R modification: C99 applies the space flag, as the + flag,
+	 only to signed conversions */
+      flags &= ~(FLAGS_SHOWSIGN | FLAGS_SPACE);
     }
   else
     {

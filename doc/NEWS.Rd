@@ -759,6 +759,10 @@
       \samp{x86_64} \code{sprintf("\%a", 2^-1008)} gave
       \code{"0x2p-1009"} and, on some machines,
       \code{sprintf("\%a", 2^999)} gave \code{"0x1p+0999"}.
+
+      \item On Windows, \code{sprintf()} no longer applies the space flag
+      to \code{\%o}, \code{\%x} and \code{\%X}, as C does not:
+      \code{sprintf("\% x", 255L)} gave \code{" ff"}.
     }
   }
 }

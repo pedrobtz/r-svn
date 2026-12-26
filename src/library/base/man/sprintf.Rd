@@ -124,7 +124,9 @@ gettextf(fmt, \dots, domain = NULL, trim = TRUE)
     \item{\code{-}}{Left adjustment of converted argument in its field.}
     \item{\code{+}}{Always print number with sign: by default only
       negative numbers are printed with a sign.}
-    \item{a space}{Prefix a space if the first character is not a sign.}
+    \item{a space}{Prefix a space if the first character is not a sign.
+      Like \code{+}, this does not apply to \code{o}, \code{x} and
+      \code{X}, which convert as unsigned.}
     \item{\code{0}}{For numbers, pad to the field width with leading
       zeros. For characters, this zero-pads on some platforms and is
       ignored on others.}

@@ -5039,6 +5039,19 @@ if(.Platform$OS.type == "windows") # where R formats these itself
     })
 
 
+## sprintf() on Windows (trio) applied the space flag to %o, %x and %X,
+## which C99 applies, as the + flag, to signed conversions only
+stopifnot(exprs = {
+    identical(sprintf(c("% x", "% X", "% o", "%+x", "% #x"), 255L),
+              c("ff", "FF", "377", "ff", "0xff"))
+    identical(sprintf(c("%- 5x|", "% 05x", "% 5x", "% .3x"), 255L),
+              c("ff   |", "000ff", "   ff", "0ff"))
+    identical(sprintf("% x", c(0L, -1L)), c("0", "ffffffff"))
+    identical(sprintf(c("% d", "% i", "% 5d", "%- 5d|"), 255L),
+              c(" 255", " 255", "  255", " 255 |"))
+})
+
+
 
 
 ## keep at end
