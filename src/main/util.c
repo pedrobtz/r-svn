@@ -2409,20 +2409,23 @@ double R_strtod5(const char *str, char **endptr, char dec,
 
 	   Changed following PR#18805
 	 */
-	int exph = -1, nsig = 0, nlater = 0;
+	int exph = -1, nd = 0, nsig = 0, nlater = 0;
 	/* The value is from the first 16 significant digits, m, the
 	   number of later digits, and whether any of those is not 0:
 	   'ans' (which may overflow to Inf) is only for 'exact'. */
 	uint64_t m = 0;
 	bool sticky = false;
+	const char *x = p + 1;
 
+	/* A second point ends the number, as in C99 */
 	for(p += 2; p; p++) {
 	    int d;
 	    if('0' <= *p && *p <= '9') d = *p - '0';
 	    else if('a' <= *p && *p <= 'f') d = *p - 'a' + 10;
 	    else if('A' <= *p && *p <= 'F') d = *p - 'A' + 10;
-	    else if(*p == dec) {exph = 0; continue;}
+	    else if(*p == dec && exph < 0) {exph = 0; continue;}
 	    else break;
+	    nd++;
 	    ans = 16*ans + d;
 	    if (exph >= 0) exph += 4;
 	    if (nsig < 16) {
@@ -2432,6 +2435,10 @@ double R_strtod5(const char *str, char **endptr, char dec,
 		nlater++;
 		if (d) sticky = true;
 	    }
+	}
+	if (nd == 0) { /* not a hexadecimal number, but "0" followed by 'x' */
+	    p = x;
+	    goto done;
 	}
 #define strtod_EXACT_CLAUSE						\
 	if(exact && ans > 0x1.fffffffffffffp52) {			\

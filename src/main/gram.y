@@ -2625,9 +2625,9 @@ static int NumericValue(int c)
 		if (c == '.') {
 		    if (seendot) return ERROR;
 		    seendot = 1;
-		}
+		} else
+		    nd++;
 		YYTEXT_PUSH(c, yyp);
-		nd++;
 	    }
 	    if (nd == 0) return ERROR;
 	    if (c == 'p' || c == 'P') {

@@ -27,8 +27,9 @@
   \code{L}.
 
   Hexadecimal constants start with \samp{0x} or \samp{0X} followed by
-  a non-empty sequence from \samp{0-9 a-f A-F .} which is interpreted as a
-  hexadecimal number, optionally followed by a binary exponent.  A binary
+  a non-empty sequence from \samp{0-9 a-f A-F} possibly containing a
+  period, which is interpreted as a hexadecimal number, optionally
+  followed by a binary exponent.  A binary
   exponent consists of a \code{P} or \code{p} followed by an optional
   plus or minus sign followed by a non-empty sequence of (decimal)
   digits, and indicates multiplication by a power of two.  Thus

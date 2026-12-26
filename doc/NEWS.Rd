@@ -756,6 +756,12 @@
       \code{NaN} or \code{Inf}, and hexadecimal numbers with more than
       53 significant bits are now rounded correctly, where they could be
       rounded twice (item 1 of \PR{19353}).
+
+      \item \code{as.numeric()}, \code{scan()} and \code{type.convert()}
+      no longer accept hexadecimal numbers without digits, such as
+      \code{"0x."} or \code{"0xp3"} which gave \code{0}, nor with a
+      second point, as in \code{"0x1.8.8"}; nor does the parser accept
+      \code{0x.} as a constant.
     }
   }
 }

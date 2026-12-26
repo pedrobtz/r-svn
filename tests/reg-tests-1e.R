@@ -5070,6 +5070,23 @@ stopifnot(exprs = {
 ## hexadecimal numbers of more than 53 bits were rounded twice, wrongly
 
 
+## R_strtod() accepted hexadecimal numbers without digits or with two points
+x <- c("0x ", "0x.", "0xp3", "0x.p1", "0x1.8.8", "0x1..8")
+stopifnot(exprs = {
+    is.na(suppressWarnings(as.numeric(x)))
+    is.na(suppressWarnings(as.integer(x)))
+    identical(type.convert(x, as.is = TRUE), x)
+    identical(as.numeric(c("0x.8", "0x8.", "0x1.8", " 0x1p3 ", "0X.8P1", "0x00.")),
+              c(0.5, 8, 1.5, 8, 1, 0))
+    identical(str2lang("0x.8"), 0.5)
+    identical(str2lang("0x8."), 8)
+})
+for(s in c("0x.", "0x.p1", "0x.L", "0x.i"))
+    stopifnot(inherits(tryCatch(str2lang(s), error = identity), "error"))
+## the first four gave 0, the others 24.5 and 1.5, and the parser
+## accepted 0x. as 0, in R <= 4.6.2
+
+
 
 
 ## keep at end
