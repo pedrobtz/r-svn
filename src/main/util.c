@@ -2345,6 +2345,24 @@ static const double exact_pow10[] = {
     1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
 };
 
+/* m * 2^e, plus less than 2^e if 'sticky', for m > 0, rounded to the
+   nearest double (to even if halfway): ldexp() alone would round
+   correctly only for m < 2^53. */
+static double round_ldexp(uint64_t m, bool sticky, int e)
+{
+    int nb = 64;
+    while (!(m >> (nb - 1))) nb--;
+    /* the last bit kept: that of 53 bits, or of 2^-1074 if subnormal */
+    int low = (e + nb - 53 > -1074) ? e + nb - 53 : -1074, shift = low - e;
+    if (shift <= 0) return ldexp((double) m, e);
+    if (shift > 64) return 0.0; /* less than half of 2^-1074 */
+    uint64_t half = (uint64_t) 1 << (shift - 1),
+	q = (shift < 64) ? m >> shift : 0,
+	r = (shift < 64) ? m & ((half << 1) - 1) : m;
+    if (r > half || (r == half && (sticky || (q & 1)))) q++;
+    return ldexp((double) q, low);
+}
+
 double R_strtod5(const char *str, char **endptr, char dec,
 		 Rboolean NA, int exact)
 {
@@ -2391,16 +2409,29 @@ double R_strtod5(const char *str, char **endptr, char dec,
 
 	   Changed following PR#18805
 	 */
-	int exph = -1;
+	int exph = -1, nsig = 0, nlater = 0;
+	/* The value is from the first 16 significant digits, m, the
+	   number of later digits, and whether any of those is not 0:
+	   'ans' (which may overflow to Inf) is only for 'exact'. */
+	uint64_t m = 0;
+	bool sticky = false;
 
-	/* This will overflow to Inf if appropriate */
 	for(p += 2; p; p++) {
-	    if('0' <= *p && *p <= '9') ans = 16*ans + (*p -'0');
-	    else if('a' <= *p && *p <= 'f') ans = 16*ans + (*p -'a' + 10);
-	    else if('A' <= *p && *p <= 'F') ans = 16*ans + (*p -'A' + 10);
+	    int d;
+	    if('0' <= *p && *p <= '9') d = *p - '0';
+	    else if('a' <= *p && *p <= 'f') d = *p - 'a' + 10;
+	    else if('A' <= *p && *p <= 'F') d = *p - 'A' + 10;
 	    else if(*p == dec) {exph = 0; continue;}
 	    else break;
+	    ans = 16*ans + d;
 	    if (exph >= 0) exph += 4;
+	    if (nsig < 16) {
+		m = 16*m + d;
+		if (m) nsig++;
+	    } else {
+		nlater++;
+		if (d) sticky = true;
+	    }
 	}
 #define strtod_EXACT_CLAUSE						\
 	if(exact && ans > 0x1.fffffffffffffp52) {			\
@@ -2440,13 +2471,10 @@ double R_strtod5(const char *str, char **endptr, char dec,
 	if (ans != 0.0) { /* PR#15976:  allow big exponents on 0 */
 	    if(exph > 0)
 		expn -= exph;
-	    /* ldexp() scales exactly, rounding once for a subnormal result:
-	       a factor 2^-expn overflows for expn <= -1024 (cf PR#17199) */
-#ifdef HAVE_LONG_DOUBLE
-	    ans = ldexpl(ans, expn);
-#else
-	    ans = ldexp(ans, expn);
-#endif
+	    /* Rounding once: a factor 2^-expn overflows for expn <= -1024
+	       (cf PR#17199), and accumulating more than 53 (or 64) bits in
+	       'ans' rounds, to be rounded again here. */
+	    ans = round_ldexp(m, sticky, expn + 4 * nlater);
 	}
 	goto done;
     } // end {hexadecimal case}

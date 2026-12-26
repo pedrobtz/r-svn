@@ -749,6 +749,13 @@
       as \I{Suharto Anggono} noted in \PR{19091}.  The nearest, not
       just one of the two nearest, is what \code{?NumericConstants}
       now promises.
+
+      \item Numbers with very many digits, such as
+      \code{paste0("1", strrep("0", 400), "e-400")} or
+      \code{paste0("0x1.", strrep("0", 5000))}, no longer convert to
+      \code{NaN} or \code{Inf}, and hexadecimal numbers with more than
+      53 significant bits are now rounded correctly, where they could be
+      rounded twice (item 1 of \PR{19353}).
     }
   }
 }

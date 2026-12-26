@@ -5031,6 +5031,45 @@ stopifnot(exprs = {
 ## some of x and most of the rest were 1 ulp out on x86_64 in R <= 4.6.2
 
 
+## R_strtod() accumulated every mantissa digit before scaling, so long
+## digit strings overflowed to Inf or NaN even for small values (PR#19353)
+for(n in c(310L, 4931L, 5000L, 20000L)) {
+    z <- strrep("0", n)
+    stopifnot(exprs = {
+        identical(as.numeric(paste0("1.", z)), 1)
+        identical(as.numeric(paste0("2.5", z)), 2.5)
+        identical(as.numeric(paste0("-2.5", z)), -2.5)
+        identical(as.numeric(paste0("0.", z, "1e", n + 1L)), 1)
+        identical(as.numeric(paste0("25", z, "e-", n + 1L)), 2.5)
+        identical(as.numeric(paste0("1", z)), Inf)
+        identical(as.numeric(paste0("0x1.", z)), 1)
+        identical(as.numeric(paste0("0x1", z, "p-", 4L * n)), 1)
+        identical(as.numeric(paste0("0x0.", z, "1p", 4L * n)), 1/16)
+        n > 8000L || identical(eval(str2lang(paste0("2.5", z))), 2.5) # parser's token limit
+        identical(scan(text = paste0("2.5", z), quiet = TRUE), 2.5)
+        identical(type.convert(paste0("2.5", z), as.is = TRUE), 2.5)
+    })
+}
+## gave Inf or NaN in R <= 4.6.2 (from about 4932 digits, or 309 where
+## long double is double), and the hexadecimal ones Inf
+stopifnot(exprs = {
+    identical(as.numeric(c("0x3da30e2f9ff325c126582289c6841p94",
+                           "0xc25845480ab06400.7bc0076658ffap333",
+                           "0x1.00000000000008", "0x1.00000000000018",
+                           "0x1.00000000000008000001",
+                           "0x1.fffffffffffff7ffffffffp1023",
+                           "0x1.fffffffffffff8p1023",
+                           "0x0.00000000000008p-1022",
+                           "0x0.00000000000008000000001p-1022")),
+              c(0x1.ed18717cff993p+207, 0x1.84b08a901560dp+396,
+                1, 1 + 2^-51, 1 + 2^-52, .Machine$double.xmax, Inf,
+                0, 2^-1074))
+    identical(as.numeric(paste0("0x1.00000000000008", strrep("0", 400), "1")),
+              1 + 2^-52)
+})
+## hexadecimal numbers of more than 53 bits were rounded twice, wrongly
+
+
 
 
 ## keep at end
