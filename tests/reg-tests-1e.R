@@ -4978,6 +4978,49 @@ stopifnot(exprs = {
 ## same results as before, which took 2-4 times as long for the tenth name
 
 
+## On Windows, sprintf() and format() lost digits from about the 16th
+## significant one: trio converted in long double, which is double on
+## aarch64, and was not exact on x86_64 either
+pows <- function(b, n) { # the decimal digits of b^(1:n)
+    d <- 1 # one digit per element, least significant first
+    s <- character(n)
+    for(k in seq_len(n)) {
+        d <- c(d * b, 0)
+        while(any(d >= 10)) d <- d %% 10 + c(0, d[-length(d)] %/% 10)
+        if(d[length(d)] == 0) d <- d[-length(d)]
+        s[k] <- paste(rev(d), collapse = "")
+    }
+    s
+}
+k <- 1:1074
+five <- pows(5, 1074) # 2^-k is 5^k / 10^k
+stopifnot(exprs = {
+    identical(sprintf("%.0f", 2^(1:1023)), pows(2, 1023))
+    identical(sprintf(paste0("%.", k, "f"), 2^-k),
+              paste0("0.", strrep("0", k - nchar(five)), five))
+    identical(sprintf("%.0f", c(2^53 - 1, 4517236603617279, 1e23)),
+              c("9007199254740991", "4517236603617279",
+                "99999999999999991611392"))
+    identical(sprintf("%.17g", c(0.1, 1/3, .Machine$double.xmax,
+                                 .Machine$double.xmin, 2^-1074)),
+              c("0.10000000000000001", "0.33333333333333331",
+                "1.7976931348623157e+308", "2.2250738585072014e-308",
+                "4.9406564584124654e-324"))
+    identical(sprintf("%.20e", 0.1), "1.00000000000000005551e-01")
+    identical(sprintf("%.30f", 0.1), "0.100000000000000005551115123126")
+    identical(format(c(0.1, 2/3), digits = 17),
+              c("0.10000000000000001", "0.66666666666666663"))
+    identical(deparse(0.1, control = "digits17"), "0.10000000000000001")
+    ## exact ties go to even, as in C
+    identical(sprintf("%.0f", c(0.5, 1.5, 2.5, -2.5)), c("0", "2", "2", "-2"))
+    identical(sprintf("%.2f", c(0.125, 0.375)), c("0.12", "0.38"))
+    ## flags, width and precision as before
+    identical(sprintf("%5.1f|%-8.3e|%+g|% g|%#.0f|%08.2f|%G|%E|%#g",
+                      pi, pi, pi, pi, 1, -1, 1e-5, 1, 1),
+              "  3.1|3.142e+00|+3.14159| 3.14159|1.|-0001.00|1E-05|1.000000E+00|1.00000")
+})
+
+
 
 
 ## keep at end

@@ -736,6 +736,19 @@
       next method including the internal default method (\PR{18779}).
       Thanks to \I{Aidan Lakshman} for investigating during the 2026
       \I{R Project Sprint}.
+
+      \item On Windows, \code{sprintf()}, \code{format()},
+      \code{formatC()}, \code{print()} and \code{deparse()} now give
+      the correct digits of numbers beyond the 15th significant one.  The
+      Trio library \R uses there converted in \code{long double}, which
+      is no wider than \code{double} on \samp{aarch64} and was not exact
+      on \samp{x86_64} either: \code{sprintf("\%.17g", 0.1)} gave
+      \code{"0.1"} on \samp{aarch64}, and
+      \code{sprintf("\%.0f", 1e23)} gave
+      \code{"99999999999999991618642"} on \samp{x86_64} and
+      \code{"009909909909909904206802"} on \samp{aarch64}.  Decimal
+      conversions of finite numbers now use the C runtime
+      (\abbr{UCRT}), with exact ties rounded to even.
     }
   }
 }

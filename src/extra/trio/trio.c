@@ -2872,6 +2872,39 @@ TRIO_ARGS5((self, wstring, flags, width, precision),
  *   and *l() math functions.
  */
 #if TRIO_FEATURE_FLOAT
+/*
+ * R modification: the C run-time's decimal conversion, for
+ * TrioWriteDouble.  R uses trio only on Windows, where the UCRT
+ * converts exactly.  Ask it for IEEE rounding of exact ties (to even),
+ * which mingw-w64 before v13 does not ask for, and for the '.' of the
+ * C locale, which is what trio writes.
+ */
+# if defined(_UCRT)
+#  define TRIO_CRT_DOUBLE 1
+#  include <locale.h>
+#  if !defined(_CRT_INTERNAL_PRINTF_STANDARD_ROUNDING)
+#   define _CRT_INTERNAL_PRINTF_STANDARD_ROUNDING 0x0020ULL
+#  endif
+TRIO_PRIVATE int
+TrioCrtFormat(char *buffer, size_t size, TRIO_CONST char *format, ...)
+{
+  /* created once; R formats numbers on its main thread only */
+  static _locale_t locale = NULL;
+  va_list args;
+  int rc;
+
+  if (locale == NULL)
+    locale = _create_locale(LC_NUMERIC, "C");
+  va_start(args, format);
+  rc = __stdio_common_vsprintf(_CRT_INTERNAL_PRINTF_STANDARD_SNPRINTF_BEHAVIOR
+			       | _CRT_INTERNAL_PRINTF_STANDARD_ROUNDING,
+			       buffer, size, format, locale, args);
+  va_end(args);
+  return (rc < 0) ? -1 : rc;
+}
+# endif
+/* end of R modification */
+
 TRIO_PRIVATE void
 TrioWriteDouble
 TRIO_ARGS6((self, number, flags, width, precision, base),
@@ -2964,6 +2997,67 @@ TRIO_ARGS6((self, number, flags, width, precision, base),
       break;
     }
   
+#if defined(TRIO_CRT_DOUBLE)
+  /*
+   * R modification: the decimal digit generation below works in long
+   * double and is not exact.  Where long double is double (aarch64) it
+   * is wrong from about the 16th significant digit, and with the x87
+   * type (x86_64) some 17-digit conversions are a unit out and longer
+   * ones go wrong.  So leave decimal conversions of finite numbers to
+   * the C run-time (TrioCrtFormat), which is exact, unless they use a
+   * trio extension or an x87 long double.  Hexadecimal (%a) stays here.
+   */
+  if ((base == NO_BASE || base == BASE_DECIMAL)
+      && !(flags & (FLAGS_QUOTE | FLAGS_ROUNDING))
+      && (!(flags & FLAGS_LONGDOUBLE) || LDBL_MANT_DIG == DBL_MANT_DIG))
+    {
+      char format[16], buffer[512], *bp = buffer, *fp = format;
+      int length;
+
+      *fp++ = CHAR_IDENTIFIER;
+      if (flags & FLAGS_LEFTADJUST)
+	*fp++ = '-';
+      if (flags & FLAGS_SHOWSIGN)
+	*fp++ = '+';
+      if (flags & FLAGS_SPACE)
+	*fp++ = ' ';
+      if (flags & FLAGS_ALTERNATIVE)
+	*fp++ = '#';
+      if (flags & FLAGS_NILPADDING)
+	*fp++ = '0';
+      *fp++ = '*';
+      *fp++ = '.';
+      *fp++ = '*';
+      *fp = (flags & FLAGS_FLOAT_E) ? 'e' : (flags & FLAGS_FLOAT_G) ? 'g' : 'f';
+      if (flags & FLAGS_UPPER)
+	*fp += 'A' - 'a';
+      *++fp = NIL;
+
+      /* NO_PRECISION is negative, which C takes as no precision (6) */
+      length = TrioCrtFormat(buffer, sizeof(buffer), format,
+			     width, precision, (double)number);
+      if (length >= (int)sizeof(buffer))
+	{
+	  bp = (char *)TRIO_MALLOC(length + 1);
+	  if (bp)
+	    length = TrioCrtFormat(bp, length + 1, format,
+				   width, precision, (double)number);
+	}
+      if (length >= 0 && bp)
+	{
+	  for (i = 0; i < length; i++)
+	    self->OutStream(self, bp[i]);
+	  if (bp != buffer)
+	    TRIO_FREE(bp);
+	  return;
+	}
+      if (bp && bp != buffer)
+	TRIO_FREE(bp);
+      /* otherwise fall back on trio's own conversion */
+    }
+#endif
+  /* end of R modification */
+
   /* Normal numbers */
   if (flags & FLAGS_LONGDOUBLE)
     {
