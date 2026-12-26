@@ -739,6 +739,16 @@
       could round wrongly.  Previously, \code{0.9999999999999999} gave
       \code{1} and \code{1.7976931348623157e308} gave \code{Inf}
       (\PR{19091}).
+
+      \item On all platforms, decimal numbers are now converted to the
+      nearest double, the C library's \code{strtod()} converting all
+      but the simplest.  With the 80-bit \code{long double} of x86_64,
+      the result was rounded twice and powers of ten beyond
+      \code{1e27} were inexact, so that some numbers, even short ones
+      such as \code{15403341e229}, were 1 unit in the last place out,
+      as \I{Suharto Anggono} noted in \PR{19091}.  The nearest, not
+      just one of the two nearest, is what \code{?NumericConstants}
+      now promises.
     }
   }
 }

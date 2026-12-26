@@ -61,10 +61,13 @@
 \note{
   When a string is parsed to input a numeric constant, the number may or
   may not be representable exactly in the C double type used.  If not
-  one of the nearest representable numbers will be returned.
+  the nearest representable number will be returned, the even one of two
+  equally near.
 
-  \R's own C code is used to convert constants to binary numbers, so the
-  effect can be expected to be the same on all platforms implementing
+  \R's own C code is used to convert constants to binary numbers, with
+  the C library's \code{strtod} for decimal numbers needing more than
+  one rounding, so the effect can be expected to be the same on all
+  platforms implementing
   full \abbr{IEC} 60559 arithmetic (the most likely area of difference being
   the handling of numbers less than \code{\link{.Machine}$double.xmin}).
   The same code is used by \code{\link{scan}}.

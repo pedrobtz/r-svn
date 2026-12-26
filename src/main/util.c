@@ -2185,11 +2185,14 @@ attribute_hidden int Rf_AdobeSymbol2ucs2(int n)
    documented in R-exts only since R 4.4.1 )
 */
 
-#if !defined(HAVE_LONG_DOUBLE) || (SIZEOF_LONG_DOUBLE <= SIZEOF_DOUBLE)
-/* Without a long double wider than double (arm64 macOS and Windows,
-   --disable-long-double), the scaling in R_strtod5 is often 1 ulp out,
-   and can be more: DBL_MAX gave Inf (PR#19091).  So the number is
-   converted by the C library's strtod(), which is correctly rounded.
+/* R_strtod5 used to scale decimal numbers in LDOUBLE, which is not
+   correctly rounded.  Without a long double wider than double (arm64
+   macOS and Windows) it was often 1 ulp out, and could be more: DBL_MAX
+   gave Inf (PR#19091).  With the x87 long double the result was rounded
+   twice, and powers of ten beyond 1e27 are not exact, so some numbers,
+   even short ones such as 15403341e229, were 1 ulp out.  So all but the
+   simplest numbers are converted by the C library's strtod(), which is
+   correctly rounded.
 
    strtod() is only given short strings: at most STRTOD_DIGITS + 1
    significant digits and an exponent, which do not depend on the locale.
@@ -2199,11 +2202,10 @@ attribute_hidden int Rf_AdobeSymbol2ucs2(int n)
    between two such strings, and when they convert to different doubles,
    which is rare, it is compared exactly with the halfway point.
 */
-# define USE_C_STRTOD
-# define STRTOD_DIGITS 25
+#define STRTOD_DIGITS 25
 /* A double has at most 767 significant digits, and a halfway point
    between two doubles 768: later digits only matter if not all 0. */
-# define MAX_SIG_DIGITS 768
+#define MAX_SIG_DIGITS 768
 
 /* d[0..n) * 10^e, for digits d without leading zeros, n <= STRTOD_DIGITS + 1 */
 static double short_strtod(const char *d, int n, int e)
@@ -2336,7 +2338,12 @@ static double C_strtod(const char *s, const char *end, char dec, int expn)
     }
     return (a == b) ? a : halfway_strtod(sig, nsig, expn, more, a, b);
 }
-#endif
+
+/* the powers of ten that are exact in a double */
+static const double exact_pow10[] = {
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
+};
 
 double R_strtod5(const char *str, char **endptr, char dec,
 		 Rboolean NA, int exact)
@@ -2485,41 +2492,15 @@ double R_strtod5(const char *str, char **endptr, char dec,
 	expn += expsign * n;
     }
 
-#ifdef USE_C_STRTOD
     /* An integer up to 2^53 - 1 is exact in 'ans', as are 10^expn and
-       10^-expn up to 1e22, so then the scaling below rounds only once. */
-    if (ans > 0x1.fffffffffffffp52 || expn < -22 || expn > 22) {
+       10^-expn up to 1e22 in a double, so then one multiplication or
+       division in double rounds correctly.  Not in long double, whose
+       result would be rounded again on conversion to double. */
+    if (ans <= 0x1.fffffffffffffp52 && expn >= -22 && expn <= 22) {
+	double x = (double) ans;
+	ans = (expn < 0) ? x / exact_pow10[-expn] : x * exact_pow10[expn];
+    } else
 	ans = C_strtod(start, end, dec, expn);
-	goto done;
-    }
-#else
-    (void) start; (void) end;
-#endif
-    /* avoid unnecessary underflow for large negative exponents */
-    if (expn + ndigits < -300) {
-	for (n = 0; n < ndigits; n++) ans /= 10.0;
-	expn += ndigits;
-    }
-    LDOUBLE p10 = 10., fac = 1.0;
-    if (expn < -307) { /* use underflow, not overflow */
-	for (n = -expn, fac = 1.0; n; n >>= 1, p10 *= p10)
-	    if (n & 1) fac /= p10;
-	ans *= fac;
-    } else if (expn < 0) { /* positive powers are exact */
-	for (n = -expn, fac = 1.0; n; n >>= 1, p10 *= p10)
-	    if (n & 1) fac *= p10;
-	ans /= fac;
-    } else if (ans != 0.0) { /* PR#15976:  allow big exponents on 0, e.g. 0E4933 */
-	for (n = expn, fac = 1.0; n; n >>= 1, p10 *= p10)
-	    if (n & 1) fac *= p10;
-	ans *= fac;
-    }
-
-    /* explicit overflow to infinity */
-    if (ans > DBL_MAX) {
-	if (endptr) *endptr = (char *) p;
-	return (sign > 0) ? R_PosInf : R_NegInf;
-    }
 
 done:
     if (endptr) *endptr = (char *) p;

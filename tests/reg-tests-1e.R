@@ -5007,6 +5007,30 @@ stopifnot(identical(as.numeric(x), 0x1.43f0a580dc5acp-253))
 ## next to a halfway point: wrong on arm64, and strtod() of macOS aborts on it
 
 
+## R_strtod() rounded twice with the x87 long double of x86_64, whose
+## powers of ten past 1e27 are not exact either (PR#19091 comment 8)
+set.seed(1)
+x <- sprintf("%.16f", runif(1e5, 0, 0.9))
+half <- "1.00000000000000011102230246251565404236316680908203125" # 1 + 2^-53
+stopifnot(exprs = {
+    as.numeric(x) == as.numeric(substring(x, 3)) / 1e16 # rounds once
+    identical(as.numeric(c("15403341e229", "1.21918e-271", "817883668834e-15",
+                           "350e287", "1.528809557636875e-192",
+                           "9.625697680590006109e-160",
+                           "1.7976931348623158e+308")),
+              c(0x1.838f35ff7f677p+784, 0x1.07d1534e64b6fp-900,
+                0x1.acce7ce0689bbp-11, 0x1.cbb547777a285p+961,
+                0x1.be6815ab14aa2p-638, 0x1.b10d456fd9037p-529,
+                .Machine$double.xmax))
+    ## halfway, and next to it
+    identical(as.numeric(half), 1) # to even
+    identical(as.numeric(paste0(half, "1")), 1 + 2^-52)
+    identical(as.numeric(paste0(half, strrep("0", 900), "1")), 1 + 2^-52)
+    identical(as.numeric(paste0(substr(half, 1, 54), "4", strrep("9", 1000))), 1)
+})
+## some of x and most of the rest were 1 ulp out on x86_64 in R <= 4.6.2
+
+
 
 
 ## keep at end
