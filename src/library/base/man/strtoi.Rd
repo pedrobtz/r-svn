@@ -27,6 +27,9 @@
   followed by \samp{x} or \samp{X}) and hexadecimal constants (prefix
   \samp{0x} or \samp{0X}) are interpreted as base \code{8} and
   \code{16}; all other strings are interpreted as base \code{10}.
+  The prefix \samp{0b} or \samp{0B} of binary constants, which C23
+  allows for bases \code{0} and \code{2}, is not accepted: such strings
+  give \code{NA} on all platforms.
 
   For a base greater than \code{10}, letters \samp{a} to \samp{z} (or
   \samp{A} to \samp{Z}) are used to represent \code{10} to \code{35}.

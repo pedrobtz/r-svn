@@ -1787,6 +1787,15 @@ static int strtoi(SEXP s, int base)
 {
     if(s == NA_STRING || CHAR(s)[0] == '\0') return(NA_INTEGER);
 
+    /* C23's strtol() accepts a prefix 0b or 0B in bases 0 and 2.  The
+       'b' used to end the number, giving NA: keep that everywhere. */
+    if(base == 0 || base == 2) {
+	const char *p = CHAR(s);
+	while (isspace((unsigned char) *p)) p++;
+	if (*p == '+' || *p == '-') p++;
+	if (p[0] == '0' && (p[1] == 'b' || p[1] == 'B')) return(NA_INTEGER);
+    }
+
     /* strtol might return extreme values on error */
     errno = 0;
     char *endp;

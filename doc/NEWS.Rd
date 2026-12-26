@@ -762,6 +762,12 @@
       \code{"0x."} or \code{"0xp3"} which gave \code{0}, nor with a
       second point, as in \code{"0x1.8.8"}; nor does the parser accept
       \code{0x.} as a constant.
+
+      \item \code{strtoi(x, base)} for \code{base} \code{0L} or
+      \code{2L} gives \code{NA} on all platforms for strings with the
+      prefix \code{0b} of C23, as documented now.  With \I{glibc} 2.38
+      or later and \R built as C23, \code{strtoi("0b101")} gave
+      \code{5}.
     }
   }
 }

@@ -5087,6 +5087,19 @@ for(s in c("0x.", "0x.p1", "0x.L", "0x.i"))
 ## accepted 0x. as 0, in R <= 4.6.2
 
 
+## strtoi() accepted the binary prefix 0b of C23 where strtol() does
+x <- c("0b101", "0B101", " -0b1", "+0b1", "0b")
+stopifnot(exprs = {
+    is.na(strtoi(x))
+    is.na(strtoi(x, 2L))
+    identical(strtoi(c("101", " -101", "0101"), 2L), c(5L, -5L, 5L))
+    identical(strtoi(c("0x1f", "017", "0", "-0"), 0L), c(31L, 15L, 0L, 0L))
+    identical(strtoi("0b101", 16L), 45313L)
+    identical(strtoi("0b", 36L), 11L)
+})
+## gave 5 5 -1 1 NA with glibc >= 2.38 for R built as C23, in R <= 4.6.2
+
+
 
 
 ## keep at end
