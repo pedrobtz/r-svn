@@ -364,7 +364,6 @@ typedef union { VECTOR_SEXPREC s; double align; } SEXPREC_ALIGN;
 #endif
 
 /* S4 object bit, set by R_do_new_object for all new() calls */
-#define S4_OBJECT_MASK ((unsigned short)(1<<4))
 #define IS_S4_OBJECT(x) ((x)->sxpinfo.gp & S4_OBJECT_MASK)
 #define SET_S4_OBJECT(x) (((x)->sxpinfo.gp) |= S4_OBJECT_MASK)
 #define UNSET_S4_OBJECT(x) (((x)->sxpinfo.gp) &= ~S4_OBJECT_MASK)
@@ -917,7 +916,6 @@ extern0 SEXP	R_ColonSymbol;         /* ":" */
 extern0 SEXP    R_ConnIdSymbol;  /* "conn_id" */
 extern0 SEXP    R_DevicesSymbol;  /* ".Devices" */
 
-extern0 SEXP    R_dot_Methods;  /* ".Methods" */
 extern0 SEXP    R_dot_Group;  /* ".Group" */
 extern0 SEXP    R_dot_Class;  /* ".Class" */
 extern0 SEXP    R_dot_GenericCallEnv;  /* ".GenericCallEnv" */
@@ -933,7 +931,7 @@ extern0 SEXP	R_StringHash;       /* Global hash of CHARSXPs */
 #define BYTES_MASK (1<<1)
 #define LATIN1_MASK (1<<2)
 #define UTF8_MASK (1<<3)
-/* (1<<4) is taken by S4_OBJECT_MASK */
+#define S4_OBJECT_MASK ((unsigned short)(1<<4))
 #define GROWABLE_MASK ((unsigned short)(1<<5))
 #define CACHED_MASK (1<<5)
 #define ASCII_MASK (1<<6)
@@ -1851,11 +1849,6 @@ Rboolean R_HasFancyBindings(SEXP rho); // envir.c
 void R_RestoreHashCount(SEXP rho); // envir.c
 SEXP R_lsInternal(SEXP, Rboolean); // envir.c
 
-void R_XDREncodeDouble(double d, void *buf);
-double R_XDRDecodeDouble(void *buf);
-void R_XDREncodeInteger(int i, void *buf);
-int R_XDRDecodeInteger(void *buf);
-
 # define allocCharsxp		Rf_allocCharsxp
 # define asBool2	       	Rf_asBool2
 # define asRbool		Rf_asRbool
@@ -1874,6 +1867,7 @@ int R_XDRDecodeInteger(void *buf);
 # define ComplexFromString	Rf_ComplexFromString
 # define copyMostAttribNoTs	Rf_copyMostAttribNoTs
 # define createS3Vars		Rf_createS3Vars
+# define createS4Vars		Rf_createS4Vars
 # define currentTime		Rf_currentTime
 # define CustomPrintValue	Rf_CustomPrintValue
 # define DataFrameClass		Rf_DataFrameClass
@@ -1886,6 +1880,7 @@ int R_XDRDecodeInteger(void *buf);
 # define DispatchGroup		Rf_DispatchGroup
 # define DispatchOrEval		Rf_DispatchOrEval
 # define DispatchAnyOrEval      Rf_DispatchAnyOrEval
+# define DispatchAnyOrEvalBind	Rf_DispatchAnyOrEvalBind
 # define dynamicfindVar		Rf_dynamicfindVar
 # define EncodeChar             Rf_EncodeChar
 # define EncodeRaw              Rf_EncodeRaw
@@ -1941,11 +1936,9 @@ int R_XDRDecodeInteger(void *buf);
 # define makeSubscript		Rf_makeSubscript
 # define markKnown		Rf_markKnown
 # define mat2indsub		Rf_mat2indsub
-# define matchArg		Rf_matchArg
 # define matchArgExact		Rf_matchArgExact
 # define matchArgs_NR		Rf_matchArgs_NR
 # define matchArgs_RC		Rf_matchArgs_RC
-# define matchPar		Rf_matchPar
 # define Mbrtowc		Rf_mbrtowc
 # define mbtoucs		Rf_mbtoucs
 # define mbcsToUcs2		Rf_mbcsToUcs2
@@ -2149,6 +2142,7 @@ void check_stack_balance(SEXP op, int save);
 void CleanEd(void);
 void copyMostAttribNoTs(SEXP, SEXP);
 SEXP createS3Vars(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP createS4Vars(SEXP, SEXP);
 void CustomPrintValue(SEXP, SEXP);
 double currentTime(void);
 void DataFrameClass(SEXP);
@@ -2161,6 +2155,7 @@ SEXP deparse1line_ex(SEXP, bool, int);
 SEXP deparse1s(SEXP call);
 R_xlen_t dim2total(SEXP, bool *err);
 int DispatchAnyOrEval(SEXP, SEXP, const char *, SEXP, SEXP, SEXP*, int, int);
+int DispatchAnyOrEvalBind(SEXP, SEXP, const char *, SEXP, SEXP, SEXP *);
 int DispatchOrEval(SEXP, SEXP, const char *, SEXP, SEXP, SEXP*, int, int);
 int DispatchGroup(const char *, SEXP,SEXP,SEXP,SEXP,SEXP*);
 R_xlen_t dispatch_xlength(SEXP, SEXP, SEXP);
@@ -2218,11 +2213,9 @@ void mainloop(void);
 SEXP makeSubscript(SEXP, SEXP, R_xlen_t *, SEXP);
 SEXP markKnown(const char *, SEXP);
 SEXP mat2indsub(SEXP, SEXP, SEXP, SEXP);
-SEXP matchArg(SEXP, SEXP*);
 SEXP matchArgExact(SEXP, SEXP*);
 SEXP matchArgs_NR(SEXP, SEXP, SEXP);
 SEXP matchArgs_RC(SEXP, SEXP, SEXP);
-SEXP matchPar(const char *, SEXP*);
 void memtrace_report(void *, void *);
 SEXP mkCharWUTF8(const wchar_t *);
 SEXP mkCLOSXP(SEXP, SEXP, SEXP);
@@ -2262,7 +2255,7 @@ int REvprintf_internal(const char *, va_list);
 SEXP R_data_class(SEXP , Rboolean);
 SEXP R_data_class2(SEXP);
 char *R_LibraryFileName(const char *, char *, size_t);
-SEXP R_LoadFromFile(FILE*, int);
+SEXP R_LoadFromFile(FILE*);
 // ../main/character.c :
 typedef enum {Bytes, Chars, Width} nchar_type;
 int R_nchar(SEXP string, nchar_type type_,

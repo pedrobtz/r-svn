@@ -1350,6 +1350,7 @@ function(include_group_generics = TRUE)
           "&", "|", "!",
           "==", "!=",
           "<", "<=", ">=", ">",
+          "logaddexp", "logsubexp",
           ## Group 'Summary':
           "all", "any", "sum", "prod", "max", "min", "range",
           ## Group 'Complex':
@@ -1867,7 +1868,8 @@ function(parent = parent.frame(), fixup = FALSE)
     if(fixup) {
         ## now fixup the operators from (e1,e2) to (x,y)
         for(f in c('+', '-', '*', '/', '^', '%%', '%/%', '&', '|',
-                   '==', '!=', '<', '<=', '>=', '>')) {
+                   '==', '!=', '<', '<=', '>=', '>',
+                   "logaddexp", "logsubexp")) {
             fx <- get(f, envir = env)
             formals(fx) <- alist(x=, y=)
             assign(f, fx, envir = env)
@@ -2308,7 +2310,9 @@ function(file, encoding = NA, keep.source = getOption("keep.source"))
 
 ### ** .persons_from_metadata
 
-.persons_from_metadata <- function(dir, meta = NULL) {
+.persons_from_metadata <-
+function(dir, meta = NULL)
+{
     if(is.null(meta))
         meta <- .get_package_metadata(dir)
     if(!is.na(aar <- meta["Authors@R"])) {
@@ -2322,8 +2326,11 @@ function(file, encoding = NA, keep.source = getOption("keep.source"))
 
 ### ** .persons_from_citation
 
-.persons_from_citation <- function(dir, installed = FALSE) {
-    meta <- .get_package_metadata(dir, installed = installed)
+.persons_from_citation <- 
+function(dir, meta = NULL, installed = FALSE)
+{
+    if(is.null(meta))
+        meta <- .get_package_metadata(dir, installed = installed)
     path <- if(installed)
                 "CITATION"
             else
@@ -2547,6 +2554,7 @@ function(dir, envir, meta = character())
 
 ### ** .split_dependencies
 
+parse_package_dependency_specs <-
 .split_dependencies <-
 function(x)
 {
@@ -3000,6 +3008,22 @@ function(file, x = readBin(file, 'raw', file.size(file)))
     .Call(C_Rbase64_encode, x)
 }
 
+### ** .guess_compression_type
+
+.guess_file_compression_type <-
+function(files)
+{
+    names(files) <- files
+    vapply(files, function(p) {
+        magic <- readBin(p, "raw", n = 5)
+        if(all(magic[1:2] == c(0x1f, 0x8b))) "gzip"
+        else if(rawToChar(magic[1:3]) == "BZh") "bzip2"
+        else if(magic[1L] == 0xFD && rawToChar(magic[2:5]) == "7zXZ") "xz"
+        else if(all(magic[1:4] == c(0x28, 0xB5, 0x2F, 0xFD))) "zstd"
+        else if(grepl("RD[ABX][1-9]", rawToChar(magic), useBytes = TRUE)) "none"
+        else "unknown"
+    }, "")
+}
 
 ### Local variables: ***
 ### mode: outline-minor ***

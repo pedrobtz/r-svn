@@ -540,7 +540,8 @@ static double mktime0 (stm *tm, const int local)
    glibc from 2.2.5 until late 2004 also gave -1 for such dates.
 */
     if(sizeof(time_t) == 8) {
-	OK = true;
+	/* some mktime()s (OpenBSD) fail when tm_year + 1900 overflows int */
+	OK = tm->tm_year <= INT_MAX - 1900;
 #ifndef HAVE_WORKING_MKTIME_AFTER_2037
 	OK = OK && tm->tm_year < 138;
 #endif
@@ -909,11 +910,10 @@ static void glibc_fix(stm *tm, bool *invalid)
        Specifying mon but not mday nor yday is invalid.
     */
     time_t t = time(NULL);
-    stm *tm0;
-    int tmp;
 #ifndef HAVE_POSIX_LEAPSECONDS
     t -= n_leapseconds;
 #endif
+    stm *tm0;
     // Recent Linux and macOS have localtime_r
 #ifdef HAVE_LOCALTIME_R
     stm tm2;
@@ -926,10 +926,17 @@ static void glibc_fix(stm *tm, bool *invalid)
     // at least one of the month and the day of the month is missing
     if(tm->tm_yday != NA_INTEGER) {
 	// since we have yday, let that take precedence over mon/mday
-	int yday = tm->tm_yday, mon = 0;
+	int yday = tm->tm_yday, mon = 0, tmp;
 	while(yday >= (tmp = days_in_month(mon, tm->tm_year))) {
 	    yday -= tmp;
-	    mon++;
+	    if(++mon == 12) { // e.g. %j = 366 without a year, not a leap year
+#ifdef DATETIME_WARN_EXTRA
+		warning(_("`mon = 12 (tmp=%d, yday=%d) ==> invalid, e.g. when %%j >= 366 in a non-leap year"),
+			tmp, yday);
+#endif
+		*invalid = true;
+		return;
+	    }
 	}
 	tm->tm_mon = mon;
 	tm->tm_mday = yday + 1;
@@ -1299,9 +1306,11 @@ attribute_hidden SEXP do_formatPOSIXlt(SEXP call, SEXP op, SEXP args, SEXP env)
 	/* If the format includes %Z or %z
 	   we need to try to set TZ accordingly */
 	bool needTZ = false;
+	const void *vmax = vmaxget();
 	for(R_xlen_t i = 0; i < m; i++) {
 	    const char *p = translateChar(STRING_ELT(sformat, i));
 	    if (strstr(p, "%Z") || strstr(p, "%z")) {needTZ = true; break;}
+	    vmaxset(vmax);
 	}
 	/* strftime (per POSIX) calls settz(), so we need to set TZ, but
 	   we would not have to call settz() directly (except for the
@@ -1337,6 +1346,7 @@ attribute_hidden SEXP do_formatPOSIXlt(SEXP call, SEXP op, SEXP args, SEXP env)
 #endif
     // in case it is needed
     int ns0 = -1;
+    const void *vmax = vmaxget();
     for(R_xlen_t i = 0; i < N; i++) {
 	// This codes assumes a fixed order of components.
 	double secs = REAL(VECTOR_ELT(x, 0))[i%nlen[0]], fsecs = floor(secs);
@@ -1478,6 +1488,7 @@ attribute_hidden SEXP do_formatPOSIXlt(SEXP call, SEXP op, SEXP args, SEXP env)
 	    }
 	    SET_STRING_ELT(ans, i, mkChar(buff));
 	}
+	vmaxset(vmax);
     }
 
 
@@ -1530,6 +1541,7 @@ attribute_hidden SEXP do_strptime(SEXP call, SEXP op, SEXP args, SEXP env)
 	SET_STRING_ELT(ansnames, i, mkChar(ltnames[i]));
 
 
+    const void *vmax = vmaxget();
     for(R_xlen_t i = 0; i < N; i++) {
 	stm tm, tm2, *ptm = &tm;
 	double psecs = 0.0;
@@ -1616,6 +1628,7 @@ attribute_hidden SEXP do_strptime(SEXP call, SEXP op, SEXP args, SEXP env)
 	    INTEGER(VECTOR_ELT(ans, 10))[i] = NA_INTEGER;
 #endif
 	}
+	vmaxset(vmax);
     } /* for(i ..) */
 
     END_MAKElt;

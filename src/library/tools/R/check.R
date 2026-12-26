@@ -651,6 +651,13 @@ add_dummies <- function(dir, Log)
            length(so_symbol_names_table)) # suitable OS
             check_sos()
 
+        if(do_install &&
+           length(Sys.glob(file.path(libdir, pkgname, "libs",
+                                     sprintf("*%s",
+                                             .Platform$dynlib.ext)))) &&
+           config_val_to_logical(Sys.getenv("_R_CHECK_NATIVE_ROUTINE_REGISTRATION_", "FALSE")))
+            check_dynlibs()
+
         if (dir.exists("src") &&
             length(files <- dir("src", pattern = "[.](f|f90|f95)$"))) {
             checkingLog(Log, "usage of KIND in Fortran files")
@@ -985,13 +992,28 @@ add_dummies <- function(dir, Log)
     ## src/symbols.rds in the sources.
     check_serialization <- function(allfiles)
     {
+        ## We should not not do this if there is a dependence
+        ## on R >= 4.5.0, and we have to check that on the sources.
+        needs450 <- .package_depends_on_R_at_least(".", "4.5.0")
+        if (needs450) return()
         checkingLog(Log, "serialization versions")
-        bad <- get_serialization_version(allfiles)
-        bad <- names(bad[bad >= 3L])
-        if(length(bad)) {
+        needs350 <- .package_depends_on_R_at_least(".", "3.5.0")
+        bad_ver <- get_serialization_version(allfiles)
+        bad_cmp <- .guess_file_compression_type(names(bad_ver))
+        bad_ver <- names(bad_ver[(!needs350 & bad_ver >= 3L)])
+        bad_cmp <- names(bad_cmp)[bad_cmp == "zstd"]
+        if(length(bad_cmp)) {
+            msg <- "Found zstd-compressed serialized file(s):"
+            warningLog(Log, msg)
+            printLog0(Log, paste0(.pretty_format(sort(bad_cmp)), "\n"))
+            wrapLog("Such files are only readable in R >= 4.5.0.\n",
+                    "Recreate them without compress = \"zstd\"",
+                    "or set Depends: R (>= 4.5.0) as appropriate")
+        }
+        if(length(bad_ver)) {
             msg <- "Found file(s) with version 3 serialization:"
             warningLog(Log, msg)
-            printLog0(Log, paste0(.pretty_format(sort(bad)), "\n"))
+            printLog0(Log, paste0(.pretty_format(sort(bad_ver)), "\n"))
             wrapLog("Such files are only readable in R >= 3.5.0.\n",
                     "Recreate them with R < 3.5.0 or",
                     "save(version = 2) or saveRDS(version = 2)",
@@ -4035,7 +4057,6 @@ add_dummies <- function(dir, Log)
                 ## -mmacosx- has been replaced by -mmacos-
                 if(grepl('darwin', R.version$platform))
                     machs <- machs[!startsWith(machs, "-mmacos")]  # macOS target flags
-                warns <- c(warns, diags, opts, machs)
                 if(any(startsWith(warns, "-Wno-")) || length(diags)) {
                     warningLog(Log)
                     msg <- c("Compilation used the following non-portable flag(s):",
@@ -4047,6 +4068,21 @@ add_dummies <- function(dir, Log)
                     msg <- c("Compilation used the following non-portable flag(s):",
                              .pretty_format(sort(warns)))
                     printLog0(Log, paste(c(msg,""), collapse = "\n"))
+                } else
+                    resultLog(Log, "OK")
+                checkingLog(Log, "stripping debug symbols from DSO")
+                warns <- c(warns, diags, opts, machs)
+                ## Look for stripping of DSOs
+                ## --strip-debug is from GNU strip, with -g and -d as aliases
+                ## -S is macOS and others (including GNU), but means
+                ##   --strip-all on FreeBSD
+                strip <- grep("(/usr/bin/strip|strip) (--strip-debug|-d|-g|-S|-x -S)",
+                              lines, useBytes = TRUE, value = TRUE)
+                if(length(strip)) {
+                    warningLog(Log)
+                    printLog(Log, c("Found\n  ", strip, "\n"))
+                    printLog0(Log, "Packages should not strip debug symbols.\n")
+
                 } else
                     resultLog(Log, "OK")
             }
@@ -4150,6 +4186,29 @@ add_dummies <- function(dir, Log)
                     else paste0(msg2, ".")
                     )
         } else resultLog(Log, "OK")
+    }
+
+    check_dynlibs <- function() {
+        checkingLog(Log, "native routine registration")
+        bad <- tryCatch(R(.check_native_routine_registration,
+                          list(package = pkgname, lib.loc = libdir)),
+                        error = identity)
+        if(length(bad) && !inherits(bad, "error")) {
+            noteLog(Log)
+            fmt <- function(u, v) {
+                if(length(u) == 2L)
+                    gettextf("Please ensure %s and %s in '%s'.",
+                             u[1L], u[2L], v)
+                else
+                    gettextf("Please ensure %s in '%s'.",
+                             u, v)
+            }
+            msg <- c(unlist(Map(fmt, bad, names(bad)),
+                            use.names = FALSE),
+                     "See section 'Registering native routines' in the 'Writing R Extensions' manual.")
+            printLog0(Log, paste(strwrap(msg), collapse = "\n"), "\n")
+        } else
+            resultLog(Log, "OK")
     }
 
     check_rust <- function()
@@ -4686,15 +4745,16 @@ add_dummies <- function(dir, Log)
                 checkingLog(Log, "for differences from example reference output")
                 cmd <- paste0("invisible(tools::Rdiff('",
                               exout, "', '", exsave, "',TRUE,TRUE))")
-                out <- R_runR0(cmd, R_opts2)
+                out <- if (config_val_to_logical(Sys.getenv("_R_CHECK_RDIFF_EXAMPLES_", "TRUE")))
+                    R_runR0(cmd, R_opts2)
                 if(length(out)) {
                     noteLog(Log)
                     printLog0(Log, "Comparing ", sQuote(basename(exout)),
                               " to ", sQuote(basename(exsave)), ":\n")
                     printLog0(Log, paste(out, collapse = "\n"), "\n")
                 }
-                else
-                    resultLog(Log, "OK")
+                else if (is.null(out)) resultLog(Log, "SKIPPED")
+                else resultLog(Log, "OK")
             }
 
             TRUE
@@ -7717,6 +7777,7 @@ add_dummies <- function(dir, Log)
                        NA_character_)
         if(is.na(prev))
             Sys.setenv("_R_CHECK_CODOC_FUNCTIONS_MISSING_FROM_USAGES_" = "NA")
+        Sys.setenv("_R_CHECK_RD_CONTENTS_USAGE_" = "TRUE")
         R_check_vc_dirs <- TRUE
         R_check_executables_exclusions <- FALSE
         R_check_doc_sizes2 <- TRUE
@@ -8089,16 +8150,8 @@ add_dummies <- function(dir, Log)
             setwd(pkgdir)
             allfiles <- check_file_names()
             if (R_check_permissions) check_permissions(allfiles)
-            if (!is_base_pkg && R_check_serialization) {
-                ## We should not not do this if there is a dependence
-                ## on R >= 3.5.0, and we have to check that on the sources.
-                db <- .read_description("DESCRIPTION")
-                Rver <-.split_description(db, verbose = TRUE)$Rdepends2
-                if(length(Rver) && Rver[[1L]]$op == ">="
-                   && Rver[[1L]]$version >= "3.5.0") {
-                       ## skip
-                } else check_serialization(allfiles)
-            }
+            if (!is_base_pkg && R_check_serialization)
+                check_serialization(allfiles)
             setwd(startdir)
 
             ## record this before installation.

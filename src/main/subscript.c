@@ -157,6 +157,7 @@ OneIndex(SEXP x, SEXP s, R_xlen_t nx, int partial, SEXP *newname,
 		    indx = i;
 		    break;
 		}
+		vmaxset(vmax);
 	    }
 	    // Try for partial match -- not ever used in current R (partial is 0)
 	    if (partial && indx < 0) {
@@ -170,6 +171,7 @@ OneIndex(SEXP x, SEXP s, R_xlen_t nx, int partial, SEXP *newname,
 			else
 			    indx = -2;
 		    }
+		    vmaxset(vmax);
 		}
 	    }
 	    UNPROTECT(1); /* names */
@@ -184,12 +186,14 @@ OneIndex(SEXP x, SEXP s, R_xlen_t nx, int partial, SEXP *newname,
 	names = getAttrib(x, R_NamesSymbol);
 	if (names != R_NilValue) {
 	    PROTECT(names);
-	    for (i = 0; i < nx; i++)
+	    for (i = 0; i < nx; i++) {
 		if (streql(translateChar(STRING_ELT(names, i)),
 			   CHAR(PRINTNAME(s)))) {
 		    indx = i;
 		    break;
 		}
+		vmaxset(vmax);
+	    }
 	    UNPROTECT(1); /* names */
 	}
 	if (indx == -1)
@@ -201,6 +205,20 @@ OneIndex(SEXP x, SEXP s, R_xlen_t nx, int partial, SEXP *newname,
 	ECALL3(call, _("invalid subscript type '%s'"), R_typeToChar(s));
     }
     return indx;
+}
+
+/* Is the name 'name' the string 'key', which translates to 'ss'?  Names
+   are mostly ASCII strings from the CHARSXP cache: the same CHARSXP is
+   a match, and an ASCII name needs no translation.
+ */
+static R_INLINE bool isSameName(SEXP name, SEXP key, const char *ss)
+{
+    if (name == key)
+	return true;
+
+    const char *sn = IS_ASCII(name) ? CHAR(name) : translateChar(name);
+    /* most names differ in the first character */
+    return sn[0] == ss[0] && streql(sn, ss);
 }
 
 /* used here and in subset.c and subassign.c */
@@ -219,7 +237,7 @@ get1index(SEXP s, SEXP names, R_xlen_t len, int pok, int pos, SEXP call)
 	 if pok is -1, warn if partial matching occurs, but allow.
 */
     const char *ss, *cur_name;
-    const void *vmax;
+    const void *vmax, *vmax1;
 
     int warn_pok = (pok == -1);
     if (warn_pok)
@@ -269,21 +287,26 @@ get1index(SEXP s, SEXP names, R_xlen_t len, int pok, int pos, SEXP call)
 	break;
     }
     case STRSXP:
+    {
+	SEXP key = STRING_ELT(s, pos);
 	/* NA matches nothing */
-	if(STRING_ELT(s, pos) == NA_STRING) break;
+	if(key == NA_STRING) break;
 	/* "" matches nothing: see names.Rd */
-	if(!CHAR(STRING_ELT(s, pos))[0]) break;
+	if(!CHAR(key)[0]) break;
 
 	/* Try for exact match */
 	vmax = vmaxget();
-	ss = translateChar(STRING_ELT(s, pos));
-	for (R_xlen_t i = 0; i < xlength(names); i++)
-	    if (STRING_ELT(names, i) != NA_STRING) {
-		if (streql(translateChar(STRING_ELT(names, i)), ss)) {
-		    indx = i;
-		    break;
-		}
+	ss = translateChar(key);
+	vmax1 = vmaxget();
+	R_xlen_t nnames = xlength(names);
+	for (R_xlen_t i = 0; i < nnames; i++) {
+	    SEXP name = STRING_ELT(names, i);
+	    if (name != NA_STRING && isSameName(name, key, ss)) {
+		indx = i;
+		break;
 	    }
+	    vmaxset(vmax1);
+	}
 	/* Try for partial match */
 	if (pok && indx < 0) {
 	    size_t len = strlen(ss);
@@ -312,17 +335,19 @@ get1index(SEXP s, SEXP names, R_xlen_t len, int pok, int pos, SEXP call)
 			    break;
 			}
 		    }
+		    vmaxset(vmax1);
 		}
 	    }
 	}
 	vmaxset(vmax);
 	break;
+    }
     case SYMSXP:
 	if (s == R_MissingArg) {
 	    ECALL_MissingSubs(call);
 	}
 	vmax = vmaxget();
-	for (R_xlen_t i = 0; i < xlength(names); i++)
+	for (R_xlen_t i = 0; i < xlength(names); i++) {
 	    if (STRING_ELT(names, i) != NA_STRING &&
 		streql(translateChar(STRING_ELT(names, i)),
 		       CHAR(PRINTNAME(s)))) {
@@ -330,6 +355,8 @@ get1index(SEXP s, SEXP names, R_xlen_t len, int pok, int pos, SEXP call)
 		vmaxset(vmax);
 		break;
 	    }
+	    vmaxset(vmax);
+	}
 	break;
     default:
 	ECALL3(call, _("invalid subscript type '%s'"), R_typeToChar(s));

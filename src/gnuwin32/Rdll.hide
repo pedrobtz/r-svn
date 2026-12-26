@@ -93,7 +93,6 @@
  IF_PROMSXP_SET_PRVALUE
  INCREMENT_REFCNT
  INIT_BNDCELL
- IF_PROMSXP_SET_PRVALUE
  IS_ACTIVE_BINDING
  IS_ASSIGNMENT_CALL
  IS_BYTES
@@ -264,10 +263,6 @@
  R_WarnLength
  R_Warnings
  R_WholeSrcrefSymbol
- R_XDRDecodeDouble
- R_XDRDecodeInteger
- R_XDREncodeDouble
- R_XDREncodeInteger
  R_allocObject
  R_args_enable_refcnt
  R_binary
@@ -297,7 +292,6 @@
  R_dot_GenericCallEnv
  R_dot_GenericDefEnv
  R_dot_Group
- R_dot_Methods
  R_expand_binding_value
  R_expand_promise_value
  R_fgetc
@@ -410,6 +404,7 @@
  Rf_ComplexFromString
  Rf_CustomPrintValue
  Rf_DispatchAnyOrEval
+ Rf_DispatchAnyOrEvalBind
  Rf_DispatchGroup
  Rf_DispatchOrEval
  Rf_EncodeEnvironment
@@ -481,6 +476,7 @@
  Rf_check_stack_balance
  Rf_convertToC
  Rf_createS3Vars
+ Rf_createS4Vars
  Rf_d1mach
  Rf_ddfindVar
  Rf_deleteCachedSymbols
@@ -516,11 +512,9 @@
  Rf_makeSubscript
  Rf_markKnown
  Rf_mat2indsub
- Rf_matchArg
  Rf_matchArgExact
  Rf_matchArgs_NR
  Rf_matchArgs_RC
- Rf_matchPar
  Rf_mbtoucs
  Rf_mkCLOSXP
  Rf_mkCharWUTF8
@@ -550,7 +544,6 @@
  Rf_regerror
  Rf_regexec
  Rf_regfree
- Rf_registerRoutines
  Rf_setIVector
  Rf_setRVector
  Rf_sexptype2char
@@ -782,13 +775,13 @@
  do_arrangeWindows
  do_array
  do_asCharacterFactor
- do_asplit
  do_asPOSIXct
  do_asPOSIXlt
  do_as_environment
  do_asatomic
  do_ascall
  do_asfunction
+ do_asplit
  do_assign
  do_asvector
  do_attach
@@ -808,6 +801,7 @@
  do_begin
  do_bincode
  do_bind
+ do_bind_dflt
  do_bindtextdomain
  do_bitwise
  do_bndIsActive
@@ -1008,7 +1002,6 @@
  do_list2env
  do_listdirs
  do_listfiles
- do_load
  do_loadFromConn2
  do_loadRconsole
  do_loadfile
@@ -1019,9 +1012,11 @@
  do_log
  do_log1arg
  do_log_builtin
+ do_logaddexp
  do_logic
  do_logic2
  do_logic3
+ do_logsumexp
  do_ls
  do_machine
  do_makelazy
@@ -1132,6 +1127,7 @@
  do_regNS
  do_regexec
  do_regexpr
+ do_registerNativeSymbols
  do_relop
  do_relop_dflt
  do_remove
@@ -1148,7 +1144,6 @@
  do_rowsum
  do_sample
  do_sample2
- do_save
  do_saveToConn
  do_savefile
  do_savehistory
@@ -1164,6 +1159,7 @@
  do_serversocket
  do_set
  do_setFileTime
+ do_setForceSymbols
  do_setInternet2
  do_setNumericRounding
  do_setS4Object
@@ -1172,6 +1168,7 @@
  do_setTimeLimit
  do_setTitle
  do_setToCConverterActiveStatus
+ do_setUseDynamicSymbols
  do_setencoding
  do_setenv
  do_seterrmessage
@@ -1760,25 +1757,6 @@
  xcopyRealWithRecycle
  xcopyStringWithRecycle
  xcopyVectorWithRecycle
- xdr_bool
- xdr_bytes
- xdr_char
- xdr_enum
- xdr_free
- xdr_int
- xdr_long
- xdr_netobj
- xdr_opaque
- xdr_short
- xdr_string
- xdr_u_char
- xdr_u_int
- xdr_u_long
- xdr_u_short
- xdr_union
- xdr_void
- xdr_wrapstring
- xdrstdio_create
  xfillComplexMatrixWithRecycle
  xfillIntegerMatrixWithRecycle
  xfillLogicalMatrixWithRecycle

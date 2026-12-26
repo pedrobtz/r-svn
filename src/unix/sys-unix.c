@@ -342,7 +342,7 @@ static struct {
 static void timeout_handler(int sig);
 static void timeout_init(int have_alarm)
 {
-    tost.child_pid = 0;
+    tost.child_pid = -1; /* no child yet; 0 would mean this is the child */
     tost.timedout = 0;
     tost.kill_attempts = 0;
     sigprocmask(0, NULL, &tost.oldset);
@@ -471,6 +471,17 @@ static pid_t timeout_wait(int *wstatus)
 {
     pid_t wres;
 
+    /* Wait for the child to end without relying on SIGCHLD, which may be
+       delivered to another thread (PR#19426). Do not reap the child yet
+       (WNOWAIT), so that its pid cannot be re-used while signals are still
+       being handled. The sigsuspend() loop below is still needed on macOS,
+       where waitid() also returns when the child is only stopped; it cannot
+       miss SIGCHLD there, as sigprocmask() blocks it in all threads. */
+    int saveerrno = errno;
+    siginfo_t info;
+    while(waitid(P_PID, tost.child_pid, &info, WEXITED | WNOWAIT) == -1 &&
+	  errno == EINTR);
+
     /* make sure we do not accidentally send signals to a new process
        with re-used pid from the child */
     sigset_t ss;
@@ -478,7 +489,6 @@ static pid_t timeout_wait(int *wstatus)
     sigset_t unblocked_ss;
     sigprocmask(SIG_BLOCK, &ss, &unblocked_ss);
 
-    int saveerrno = errno;
     while((wres = waitpid(tost.child_pid, wstatus, WNOHANG)) == 0)
 	sigsuspend(&unblocked_ss);
 
@@ -501,17 +511,18 @@ static void timeout_cend(void *data)
     timeout_cleanup();
 }
 
-/* Fork with blocked SIGCHLD to make sure that tost.child_pid is set
-   in the parent before the signal is received. Also makes sure
-   SIGCHLD is unblocked in the parent after the call. */
+/* Fork with the handled signals blocked to make sure that tost.child_pid is
+   set in the parent before they are received, so that they are forwarded to
+   the child. Also makes sure SIGCHLD is unblocked in the parent after the
+   call. */
 static void timeout_fork(void)
 {
-    sigset_t css; 
-    sigemptyset(&css);
-    sigaddset(&css, SIGCHLD);
-    sigprocmask(SIG_BLOCK, &css, NULL);
+    sigset_t ss, oldss;
+    timeout_cleanup_set(&ss);
+    sigprocmask(SIG_BLOCK, &ss, &oldss);
     tost.child_pid = fork();
-    sigprocmask(SIG_UNBLOCK, &css, NULL);
+    sigdelset(&oldss, SIGCHLD);
+    sigprocmask(SIG_SETMASK, &oldss, NULL);
 }
 
 /* R_popen_timeout, R_pclose_timeout - a partial implementation of popen/close
@@ -696,8 +707,13 @@ static int R_system_timeout(const char *cmd, int timeout)
 	    wstatus = 127;
 	}
 	return wstatus;
-    } else
-	return -1;
+    } else {
+	/* fork failed */
+	int saveerrno = errno;
+	timeout_cleanup();
+	warning(_("system call failed: %s"), strerror(saveerrno));
+	return 127;
+    }
 }
 
 /* R_popen_pg, R_pclose_pg are implementations of popen/pclose which run the

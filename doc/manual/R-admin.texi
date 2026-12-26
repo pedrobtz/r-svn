@@ -2015,7 +2015,7 @@ name given is a single @file{.tar.gz} file.
 
 @code{install.packages} can look in several repositories, specified as a
 character vector by the argument @code{repos}: these can include a
-@acronym{CRAN} mirror, Bioconductor, R-forge, @I{rforge.net},
+@acronym{CRAN} mirror, Bioconductor, @I{rforge.net},
 local archives, local files, @dots{}).  Function
 @code{setRepositories()} can select amongst those repositories that the
 @R{} installation is aware of.
@@ -3249,11 +3249,14 @@ automagically detect compressed archives is preferred for use with
 (On @I{NetBSD}/@I{OpenBSD} systems set this to @command{bsdtar} if that is
 installed.)
 
-There need to be suitable versions of the tools @command{grep} and
+There need to be suitable versions of the command-line utilities
+@command{find}, @command{grep} and
 @command{sed}: the problems are usually with old AT&T and BSD variants.
 @command{configure} will try to find suitable versions (including
 looking in @file{/usr/xpg4/bin} which is used on some commercial
 Unixes).
+A @command{which} executable is also required,
+see @code{Sys.which} in @R{}.
 
 You will not be able to build most of the manuals unless you have
 @command{texi2any} version 6.8 or later installed (which requires
@@ -3406,25 +3409,12 @@ tell you what other libraries are required for linking, for example by
 @code{pkg-config libtiff-4 --static --libs}.
 @c --print-requires and --print-requires-private are not recursive.
 
-Option @option{--with-system-tre} is also available: it needs a recent
-version of @I{TRE}. (The latest sources are in the @command{git} repository
-at @url{https://github.com/laurikari/tre/}, but at the time of writing
-the resulting build did not complete its checks, nor did @R{} built
-against the version supplied by Fedora.)
-
-An implementation of @acronym{XDR} is required, and the @R{} sources
-contain one which is likely to suffice (although a system version may
-have higher performance).  @acronym{XDR} is part of @acronym{RPC} and
-historically has been part of @file{libc} on a Unix-alike.  (In
-principle @command{man xdr_string} should tell you which library is
-needed, but it often does not: on some OSes it is provided by
-@code{libnsl}.)  However some builds@footnote{Including that used by
-Fedora 28 and later} of @code{glibc} omit or hide it with the intention
-that the @acronym{TI-RPC} library be used, in which case @code{libtirpc}
-(and its development version) should be installed, and its
-headers@footnote{@R{} uses @file{rpc/xdr.h} but that includes
-@file{netconfig.h} from the top @file{tirpc} directory.} need to be on
-the C include path or under @file{/usr/include/tirpc}.
+Option @option{--with-system-tre} is also available: it needs @I{TRE}
+0.9.0 or later (@command{configure} uses the bundled copy if the library
+lacks @code{tre_regncompb}, as 0.8.0 does).  The bundled copy has fixes
+not yet in a @I{TRE} release, listed in @file{src/extra/tre/R_changes},
+some of them for patterns that make @I{TRE} 0.9.0 read or write out of
+bounds.
 
 The @R{} sources contain an older copy of @code{libintl} from GNU
 @code{gettext} which is used if this is not part of @code{libc} (as it is
@@ -3470,7 +3460,7 @@ this may provide a useful checklist for other systems:
 @example
 bzip2 cairo fontconfig freetype fribidi gcc gcc-gfortran gcc-c++ glib2
 glibc harfbuzz lapack libX11 libXext libXt libcurl libdeflate libicu
-libjpeg libpng libtiff libtirpc libxcrypt libzstd ncurses pango
+libjpeg libpng libtiff libxcrypt libzstd ncurses pango
 pkgconf-pkg-config pcre2 readline tcl tk xz zlib
 @end example
 @noindent
@@ -3923,9 +3913,9 @@ MKL="-L$@{MKL_LIB_PATH@} -lmkl_gf_lp64 -lmkl_core -lmkl_sequential"
 @noindent
 The option @option{--with-lapack} is used since @I{MKL} contains a tuned
 copy of LAPACK (often older than the current version) as well as the
-@acronym{BLAS} (@pxref{LAPACK}).  Also, it does not at the time of
-writing contain the BLAS functions such as @code{dgemmtr} and so to
-be used with LAPACK 3.12.1 included in @R{} 4.5.0 and later needs @R{}
+@acronym{BLAS} (@pxref{LAPACK}).  Also, prior to version 2026.2.0
+it did not contain the BLAS functions such as @code{dgemmtr} and so to
+be used with LAPACK 3.12.1 (as included in @R{} 4.5.0 and later) needed @R{}
 configured with @option{--with-2025blas}.
 
 Threaded @I{MKL} may be used by replacing the line defining the variable
@@ -3957,8 +3947,8 @@ but @code{configure} includes tests which may discover some errors such as a
 failure to set the correct @abbr{OpenMP} and @I{MKL} interface layer.
 
 Note that the Debian/Ubuntu distribution can be quite old (for example
-@code{2020.4} in mid-2026 when @code{2026.1} was current): this can be
-important for the LAPACK version included.
+@code{2020.4} in late 2026 when @code{2026.2} was current): this can be
+important for the LAPACK version included (and for other changes).
 
 @noindent
 The default number of threads will be chosen by the @abbr{OpenMP} software, but
@@ -5454,8 +5444,8 @@ SHLIB_FCLDFLAGS="-Wl,-dylib -Wl,-headerpad_max_install_names -Wl,-undefined -Wl,
 @end example
 in @file{config.site}.
 
-Currently (Oct 2026) this successfully builds @R{} and all but one
-@acronym{CRAN} package (although a score or so fail their checks).
+Currently (Nov 2026) this successfully builds @R{} and all
+@acronym{CRAN} packages (although a score or so fail their checks).
 
 @node Cairo graphics
 @subsection Cairo graphics
@@ -5567,7 +5557,7 @@ When last tested it was not possible to use @command{gcc} to build the
 @code{quartz()} device, so @command{configure --without-aqua} may be
 required.
 
-@c Failed to cofigure on macOS 27 with the 'fixed' headers, specifically stdio.h
+@c Failed to configure on macOS 27 with the 'fixed' headers, specifically stdio.h
 @c @R{} was built and tested with the GCC 14.2 compilers in the
 @c @code{arm64} @command{gfortran} distribution mentioned above using a
 @c @file{config.site} containing
@@ -5712,7 +5702,7 @@ in the use of @code{NA} @emph{vs} @code{NaN} and a substantial number of
 @node OpenBLAS (macOS)
 @subsubsection @I{OpenBLAS}
 
-@R{} has been built on @cputype{arm64} using @I{OpenBLAS} 0.3.29 (sources
+@R{} has been built on @cputype{arm64} using @I{OpenBLAS} 0.3.34 (sources
 from @uref{https://github.com/OpenMathLib/OpenBLAS/releases}) by
 symlinking @file{/opt/OpenBLAS/lib/libopenblas.dylib} to
 @file{lib/libRblas.dylib} (see @ref{Shared BLAS}).
