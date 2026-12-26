@@ -731,6 +731,14 @@
       next method including the internal default method (\PR{18779}).
       Thanks to \I{Aidan Lakshman} for investigating during the 2026
       \I{R Project Sprint}.
+
+      \item Where \code{long double} is no wider than \code{double}, as
+      on macOS and Windows on arm64, \code{as.numeric()}, \code{scan()}
+      and the parser now convert decimal numbers to the nearest double,
+      using the C library's \code{strtod()} for those the previous code
+      could round wrongly.  Previously, \code{0.9999999999999999} gave
+      \code{1} and \code{1.7976931348623157e308} gave \code{Inf}
+      (\PR{19091}).
     }
   }
 }

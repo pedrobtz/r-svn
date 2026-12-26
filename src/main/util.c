@@ -2185,6 +2185,159 @@ attribute_hidden int Rf_AdobeSymbol2ucs2(int n)
    documented in R-exts only since R 4.4.1 )
 */
 
+#if !defined(HAVE_LONG_DOUBLE) || (SIZEOF_LONG_DOUBLE <= SIZEOF_DOUBLE)
+/* Without a long double wider than double (arm64 macOS and Windows,
+   --disable-long-double), the scaling in R_strtod5 is often 1 ulp out,
+   and can be more: DBL_MAX gave Inf (PR#19091).  So the number is
+   converted by the C library's strtod(), which is correctly rounded.
+
+   strtod() is only given short strings: at most STRTOD_DIGITS + 1
+   significant digits and an exponent, which do not depend on the locale.
+   That of macOS (since 13.3) fails an assertion and aborts on some
+   strings of more digits close to a halfway point between two doubles,
+   and the UCRT's ignores digits after the 768th.  A longer number lies
+   between two such strings, and when they convert to different doubles,
+   which is rare, it is compared exactly with the halfway point.
+*/
+# define USE_C_STRTOD
+# define STRTOD_DIGITS 25
+/* A double has at most 767 significant digits, and a halfway point
+   between two doubles 768: later digits only matter if not all 0. */
+# define MAX_SIG_DIGITS 768
+
+/* d[0..n) * 10^e, for digits d without leading zeros, n <= STRTOD_DIGITS + 1 */
+static double short_strtod(const char *d, int n, int e)
+{
+    char buf[STRTOD_DIGITS + 16], *q = buf + n, rev[12];
+    unsigned int u = (e < 0) ? 0U - (unsigned int) e : (unsigned int) e;
+    int k = 0;
+
+    memcpy(buf, d, n);
+    *q++ = 'e'; /* the exponent, without snprintf(), which takes longer */
+    if (e < 0) *q++ = '-';
+    do rev[k++] = (char) ('0' + u % 10); while (u /= 10);
+    while (k > 0) *q++ = rev[--k];
+    *q = '\0';
+    return strtod(buf, NULL);
+}
+
+/* The digits of x > 0, exactly (all 767, some trailing zeros), with the
+   exponent of the last in *e */
+static int exact_digits(double x, char *d, int *e)
+{
+    char buf[MAX_SIG_DIGITS + 32], *p = buf;
+    int n = 0;
+
+    snprintf(buf, sizeof(buf), "%.*e", MAX_SIG_DIGITS - 2, x);
+    for ( ; *p != 'e'; p++) /* skip the decimal point, whatever it is */
+	if (*p >= '0' && *p <= '9') d[n++] = *p;
+    *e = atoi(p + 1) - (n - 1);
+    return n;
+}
+
+/* s = x * 10^ex + y * 10^ey, for nx digits x and ny digits y without
+   leading zeros.  Returns the number of digits of s (at most 1 + their
+   span), with the exponent of the last in *es. */
+static int add_digits(const char *x, int nx, int ex,
+		      const char *y, int ny, int ey, char *s, int *es)
+{
+    if (nx == 0) ex = ey;
+    if (ny == 0) ey = ex;
+    int e = (ex < ey) ? ex : ey,
+	top = (ex + nx > ey + ny) ? ex + nx : ey + ny,
+	n = top - e + 1, carry = 0;
+    for (int k = e; k <= top; k++) {
+	int t = carry;
+	if (k >= ex && k < ex + nx) t += x[ex + nx - 1 - k] - '0';
+	if (k >= ey && k < ey + ny) t += y[ey + ny - 1 - k] - '0';
+	s[top - k] = (char) ('0' + t % 10);
+	carry = t / 10;
+    }
+    if (s[0] == '0') memmove(s, s + 1, --n);
+    *es = e;
+    return n;
+}
+
+/* The sign of x * 10^ex - y * 10^ey, digits as for add_digits */
+static int cmp_digits(const char *x, int nx, int ex,
+		      const char *y, int ny, int ey)
+{
+    if (ex + nx != ey + ny) return (ex + nx > ey + ny) ? 1 : -1;
+    for (int i = 0; i < nx || i < ny; i++) {
+	char cx = (i < nx) ? x[i] : '0', cy = (i < ny) ? y[i] : '0';
+	if (cx != cy) return (cx > cy) ? 1 : -1;
+    }
+    return 0;
+}
+
+/* The number d[0..n) * 10^e, plus a little if 'more', is between the
+   adjacent doubles a < b (b may be Inf).  It rounds to the nearer, or
+   to the even one if halfway: compare twice it with a + b, exactly. */
+static double halfway_strtod(const char *d, int n, int e, bool more,
+			     double a, double b)
+{
+    char da[MAX_SIG_DIGITS], db[MAX_SIG_DIGITS + 1], dh[MAX_SIG_DIGITS],
+	sum[MAX_SIG_DIGITS + 3], twice[MAX_SIG_DIGITS + 2];
+    int na = 0, ea = 0, nb, eb, es, ew;
+
+    if (a > 0) na = exact_digits(a, da, &ea);
+    if (b <= DBL_MAX) nb = exact_digits(b, db, &eb);
+    else { /* a is DBL_MAX: the halfway point is that to 2^1024 */
+	int nh = exact_digits(0x1p1023, dh, &eb);
+	nb = add_digits(dh, nh, eb, dh, nh, eb, db, &eb);
+    }
+    int ns = add_digits(da, na, ea, db, nb, eb, sum, &es),
+	nw = add_digits(d, n, e, d, n, e, twice, &ew),
+	c = cmp_digits(twice, nw, ew, sum, ns, es);
+    if (c == 0) {
+	if (more) c = 1;
+	else { /* exactly halfway: to even */
+	    uint64_t u;
+	    memcpy(&u, &a, sizeof(u));
+	    c = (u & 1) ? 1 : -1;
+	}
+    }
+    return (c < 0) ? a : b;
+}
+
+/* The number is the digits in [s, end), ignoring the decimal point dec,
+   read as an integer and multiplied by 10^expn. */
+static double C_strtod(const char *s, const char *end, char dec, int expn)
+{
+    char sig[MAX_SIG_DIGITS], t[STRTOD_DIGITS + 1];
+    int nsig = 0, k = STRTOD_DIGITS, i;
+    bool more = false; /* a digit after the first MAX_SIG_DIGITS is not 0 */
+
+    for ( ; s < end; s++) {
+	if (*s == dec || (nsig == 0 && *s == '0')) continue;
+	if (nsig < MAX_SIG_DIGITS) sig[nsig++] = *s;
+	else {
+	    expn++;
+	    if (*s != '0') more = true;
+	}
+    }
+    if (!more)
+	for ( ; nsig > 0 && sig[nsig - 1] == '0'; nsig--) expn++;
+    if (nsig == 0) return 0.0;
+    if (nsig <= STRTOD_DIGITS + 1) return short_strtod(sig, nsig, expn);
+
+    /* The number is strictly between t and t + 1 (times 10^(expn+nsig-k)),
+       for t its first k digits: when those convert to the same double,
+       so does the number. */
+    double a = short_strtod(sig, k, expn + nsig - k), b;
+    memcpy(t, sig, k);
+    for (i = k - 1; i >= 0 && t[i] == '9'; i--) t[i] = '0';
+    if (i >= 0) {
+	t[i]++;
+	b = short_strtod(t, k, expn + nsig - k);
+    } else { /* t + 1 is 10^k */
+	t[0] = '1';
+	b = short_strtod(t, 1, expn + nsig);
+    }
+    return (a == b) ? a : halfway_strtod(sig, nsig, expn, more, a, b);
+}
+#endif
+
 double R_strtod5(const char *str, char **endptr, char dec,
 		 Rboolean NA, int exact)
 {
@@ -2292,6 +2445,7 @@ double R_strtod5(const char *str, char **endptr, char dec,
     } // end {hexadecimal case}
 
     int ndigits = 0;
+    const char *start = p;
     for ( ; *p >= '0' && *p <= '9'; p++, ndigits++) ans = 10*ans + (*p - '0');
     if (*p == dec)
 	for (p++; *p >= '0' && *p <= '9'; p++, ndigits++, expn--)
@@ -2302,6 +2456,7 @@ double R_strtod5(const char *str, char **endptr, char dec,
 	goto done;
     }
     strtod_EXACT_CLAUSE;
+    const char *end = p;
 
     if (*p == 'e' || *p == 'E') {
 	int ndigits = 0;
@@ -2330,6 +2485,16 @@ double R_strtod5(const char *str, char **endptr, char dec,
 	expn += expsign * n;
     }
 
+#ifdef USE_C_STRTOD
+    /* An integer up to 2^53 - 1 is exact in 'ans', as are 10^expn and
+       10^-expn up to 1e22, so then the scaling below rounds only once. */
+    if (ans > 0x1.fffffffffffffp52 || expn < -22 || expn > 22) {
+	ans = C_strtod(start, end, dec, expn);
+	goto done;
+    }
+#else
+    (void) start; (void) end;
+#endif
     /* avoid unnecessary underflow for large negative exponents */
     if (expn + ndigits < -300) {
 	for (n = 0; n < ndigits; n++) ans /= 10.0;

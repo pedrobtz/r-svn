@@ -4978,6 +4978,35 @@ stopifnot(exprs = {
 ## same results as before, which took 2-4 times as long for the tenth name
 
 
+## R_strtod() was not correctly rounded where long double is double, as
+## on macOS and Windows on arm64 (PR#19091)
+stopifnot(exprs = {
+    identical(0.9999999999999999, 1 - 2^-53)
+    identical(as.numeric("0.9999999999999999"), 1 - 2^-53)
+    identical(as.numeric("1.7976931348623157e+308"), .Machine$double.xmax)
+    identical(as.numeric(c("1.8000000000000003", "1e300",
+                           "2.2250738585072009e-308", "2.4703282292062328e-324",
+                           "4.9911105725155504e+135", "5.55786689003137e-300",
+                           "4.176359831e89", "9847e-26",
+                           "-177253333.333333343267441")),
+              c(0x1.ccccccccccccep+0, 0x1.7e43c8800759cp+996,
+                0x0.fffffffffffffp-1022, 0x0.0000000000001p-1022,
+                0x1.b77ae0bf34dadp+450, 0x1.dc6c96da267ecp-995,
+                0x1.a3e243834a166p+297, 0x1.dc2bf4a6afb2bp-74,
+                -0x1.52157aaaaaaabp+27))
+    identical(scan(text = "0.9999999999999999", quiet = TRUE), 1 - 2^-53)
+    identical(type.convert("1.7976931348623157e+308", as.is = TRUE),
+              .Machine$double.xmax)
+})
+## each was 1 ulp out on arm64 in R <= 4.6.2, and DBL_MAX gave Inf
+x <- paste0("8.742502065409320310132526336969440795710003427145462965015937",
+            "06423657579722735873694689936307499846460891715336915016375574",
+            "62923297114559979738989714163846474040290200237152056271923046",
+            "00660971436454360627976711839437484741210937500000000001e-77")
+stopifnot(identical(as.numeric(x), 0x1.43f0a580dc5acp-253))
+## next to a halfway point: wrong on arm64, and strtod() of macOS aborts on it
+
+
 
 
 ## keep at end
