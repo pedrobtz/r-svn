@@ -133,7 +133,9 @@ gettextf(fmt, \dots, domain = NULL, trim = TRUE)
     \item{\code{#}}{specifies \dQuote{alternate output} for numbers, its
       action depending on the type:
       For \code{x} or \code{X}, \code{0x} or \code{0X} will be prefixed
-      to a non-zero result.  For \code{e}, \code{e}, \code{f}, \code{g}
+      to a non-zero result.  For \code{o}, the precision is increased
+      where needed to make the first digit a zero.  For \code{e},
+      \code{e}, \code{f}, \code{g}
       and \code{G}, the output will always have a decimal point; for
       \code{g} and \code{G}, trailing zeros will not be removed.
     }

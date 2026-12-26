@@ -2514,7 +2514,10 @@ TRIO_ARGS6((self, number, flags, width, precision, base),
 	  width -= 2;
 	  break;
 	case BASE_OCTAL:
-	  if (!(flags & FLAGS_NILPADDING) || (count == 0))
+	  /* R modification: '#' adds a 0 only where the precision's
+	     zeros do not start the number.  Use precision for that:
+	     count is 0 when left adjusting. */
+	  if (!(flags & FLAGS_NILPADDING) || (precision <= 0))
 	    width--;
 	  break;
 	default:
@@ -2549,7 +2552,8 @@ TRIO_ARGS6((self, number, flags, width, precision, base),
 	  break;
 
 	case BASE_OCTAL:
-	  if (!(flags & FLAGS_NILPADDING) || (count == 0))
+	  /* R modification: as above */
+	  if (!(flags & FLAGS_NILPADDING) || (precision <= 0))
 	    self->OutStream(self, '0');
 	  break;
 

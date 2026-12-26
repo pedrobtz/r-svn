@@ -763,6 +763,10 @@
       \item On Windows, \code{sprintf()} no longer applies the space flag
       to \code{\%o}, \code{\%x} and \code{\%X}, as C does not:
       \code{sprintf("\% x", 255L)} gave \code{" ff"}.
+
+      \item On Windows, \code{sprintf()} with the flags \code{-} and
+      \code{#} and a precision no longer writes an extra zero for
+      \code{\%o}: \code{sprintf("\%-#.3o", 1L)} gave \code{"0001"}.
     }
   }
 }

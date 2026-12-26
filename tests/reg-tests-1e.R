@@ -5052,6 +5052,18 @@ stopifnot(exprs = {
 })
 
 
+## sprintf() on Windows (trio) wrote an extra 0 for %#o with a precision
+## when left adjusting: "%-#.3o" gave "0001" for 1L
+stopifnot(exprs = {
+    identical(sprintf(c("%-#.2o|", "%-#.3o|", "%-#6.3o|", "%-#.3o|"),
+                      c(1L, 1L, 8L, 512L)),
+              c("01|", "001|", "010   |", "01000|"))
+    identical(sprintf(c("%#.2o", "%#.3o", "%#6.3o", "%#o", "%-#o|", "%#.0o"),
+                      c(1L, 1L, 8L, 8L, 8L, 0L)),
+              c("01", "001", "   010", "010", "010|", "0"))
+})
+
+
 
 
 ## keep at end
