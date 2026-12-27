@@ -5033,6 +5033,36 @@ stopifnot(exprs = {
 })
 
 
+## With big.mark, format() and formatC() went past the width: the marks
+## went into the padded string, and preserve.width = "common" dropped no
+## padding for them, nor "individual" the padding on the right
+stopifnot(exprs = {
+    identical(format(1234567L, width = 12, big.mark = ","), "   1,234,567")
+    identical(format(c(1234567L, NA, 1L), width = 12, big.mark = ","),
+              c("   1,234,567", "          NA", "           1"))
+    identical(format(1234567.5, nsmall = 1, width = 14, big.mark = ","),
+              "   1,234,567.5")
+    identical(formatC(1234567L, width = 12, flag = "-", big.mark = ","),
+              "1,234,567   ")
+    identical(formatC(1234567L, width = -12, big.mark = ","), "1,234,567   ")
+    identical(formatC(c(1234567L, 1L), width = 12, big.mark = ",",
+                      preserve.width = "common"),
+              c("   1,234,567", "           1"))
+    identical(prettyNum(c("  1234567", "1234567  ", "1234567"), big.mark = ","),
+              c("1,234,567", "1,234,567", "1,234,567"))
+    identical(prettyNum(c("  1234567", "1234567  "), big.mark = ",",
+                        preserve.width = "individual"),
+              c("1,234,567", "1,234,567"))
+    ## as before: no padding to drop
+    identical(formatC(1234567L, width = 12, big.mark = ","), "   1,234,567")
+    identical(format(c(1234567L, 1L), big.mark = ","), c("1,234,567", "        1"))
+    identical(format(-1234567L, width = 5, big.mark = "'"), "-1'234'567")
+    identical(prettyNum(123456789, big.mark = ","), "123,456,789")
+    identical(prettyNum("  1234567", big.mark = ",", preserve.width = "none"),
+              "  1,234,567")
+})
+
+
 
 
 ## keep at end

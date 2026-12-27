@@ -759,6 +759,14 @@
       \code{Inf} and character strings whenever \code{flag} contains
       \code{"-"}, not only when it is exactly \code{"-"}: with
       \code{flag = "-+"}, \code{NA} came out right-justified.
+
+      \item With \code{big.mark}, \code{format()} and \code{formatC()}
+      keep to \code{width} where they can: the marks no longer come on
+      top of the padding.  \code{format(1234567L, width = 12, big.mark =
+      ",")} and \code{formatC(1234567L, width = 12, flag = "-", big.mark
+      = ",")} gave 14 characters.  So \code{prettyNum()} with
+      \code{preserve.width = "common"} now drops padding as
+      \code{"individual"} does, and either drops it on the right too.
     }
   }
 }

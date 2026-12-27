@@ -438,17 +438,15 @@ prettyNum <-
 	nnc <- nchar(A., "c")
 	d.len <- nnc - nchar(x, "c") # extra space added by 'marks' above
 	if(any(ii <- d.len > 0L)) {
-	    switch(preserve.width,
-		   "individual" = {
-		       ## drop initial blanks preserving original width
-		       ## where possible:
-		       A.[ii] <- vapply(which(ii), function(i)
-					sub(sprintf("^ {1,%d}", d.len[i]), "",
-					    A.[i]), "")
-		   },
-		   "common" = {
-		       A. <- format(A., justify = "right")
-		   })
+	    ## drop as many blanks of padding as the marks added, where
+	    ## possible, leading ones first, then trailing ones (as from
+	    ## formatC(*, flag = "-")), preserving the original width:
+	    a <- A.[ii]; d <- d.len[ii]
+	    nL <- pmin(d, attr(regexpr("^ *", a), "match.length"))
+	    nT <- pmin(d - nL, attr(regexpr(" *$", a), "match.length"))
+	    A.[ii] <- substr(a, nL + 1L, nnc[ii] - nT)
+	    if(preserve.width == "common")
+		A. <- format(A., justify = "right")
 	}
     }
     attributes(A.) <- attributes(x)
