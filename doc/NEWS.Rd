@@ -738,6 +738,11 @@
       next method including the internal default method (\PR{18779}).
       Thanks to \I{Aidan Lakshman} for investigating during the 2026
       \I{R Project Sprint}.
+
+      \item \code{as.integer()} of the strings \code{"NaN"} and
+      \code{"-nan"} gives \code{NA}, as \code{as.integer(NaN)} does, on
+      all platforms.  It cast \code{NaN} to \code{int}, which is
+      undefined in C, and gave \code{0} on \samp{arm64}.
     }
   }
 }

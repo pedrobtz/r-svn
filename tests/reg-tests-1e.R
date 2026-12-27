@@ -4978,6 +4978,18 @@ stopifnot(exprs = {
 ## same results as before, which took 2-4 times as long for the tenth name
 
 
+## as.integer(<character>) cast the value of a "NaN" string to int, which
+## is undefined in C: it gave 0 on arm64 (and NA on x86_64 by chance)
+op <- options(warn = 2) # NA without a warning, as as.integer(NaN) gives
+stopifnot(exprs = {
+    identical(as.integer(c("NaN", "-NaN", "nan", " NaN ", "1", NA)),
+              c(NA, NA, NA, NA, 1L, NA))
+    identical(as.vector(c("NaN", "-nan"), "integer"), c(NA_integer_, NA))
+    identical(as.integer(as.character(NaN)), NA_integer_)
+})
+options(op)
+
+
 
 
 ## keep at end
