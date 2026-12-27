@@ -749,6 +749,11 @@
       \code{as.integer(2^31)} does.  It gave
       \code{.Machine$integer.max} on \samp{arm64}, and \code{NA} without
       the warning on \samp{x86_64}.
+
+      \item \code{sprintf()} no longer cuts \code{"NA"} short when an
+      integer or logical \code{NA} is formatted with a precision, as in
+      \code{sprintf("\%.1d", NA_integer_)}, which gave \code{"N"}.  As
+      for doubles, the precision is dropped.
     }
   }
 }

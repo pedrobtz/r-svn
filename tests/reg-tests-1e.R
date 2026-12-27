@@ -5002,6 +5002,22 @@ stopifnot(exprs = {
 tools::assertWarning(as.integer(complex(real = 2^31)), verbose = TRUE)
 
 
+## sprintf() wrote an integer or logical NA with "%s" but kept the
+## precision, which cut "NA" short: sprintf("%.1d", NA_integer_) gave "N"
+stopifnot(exprs = {
+    identical(sprintf(c("%.1d", "%.0d", "%5.1x", "%-5.3i", "%.1o", "%5d"),
+                      NA_integer_),
+              c("NA", "NA", "   NA", "NA   ", "NA", "   NA"))
+    identical(sprintf(c("%.1d", "%4.0d", "%-4.1i"), NA),
+              c("NA", "  NA", "NA  "))
+    identical(sprintf("%5.*d", 1L, NA_integer_), "   NA")
+    identical(sprintf("%2$.1d|%1$.1d", 1L, NA_integer_), "NA|1")
+    ## as for doubles
+    identical(sprintf(c("%.1f", "%6.1f", "%-6.0e"), c(NA, NaN, -Inf)),
+              c("NA", "   NaN", "-Inf  "))
+})
+
+
 
 
 ## keep at end
