@@ -767,6 +767,10 @@
       = ",")} gave 14 characters.  So \code{prettyNum()} with
       \code{preserve.width = "common"} now drops padding as
       \code{"individual"} does, and either drops it on the right too.
+
+      \item \code{formatC(x, flag = " ", big.mark = *)} keeps the blank
+      in front of a number without a sign: \code{formatC(1234567L, flag =
+      " ", big.mark = ",")} gave \code{"1,234,567"}.
     }
   }
 }

@@ -5063,6 +5063,29 @@ stopifnot(exprs = {
 })
 
 
+## With big.mark, formatC() dropped the blank of flag " " as padding
+stopifnot(exprs = {
+    identical(formatC(1234567L, flag = " ", big.mark = ","), " 1,234,567")
+    identical(formatC(c(1234567L, -1234567L, NA), width = 12, flag = " ",
+                      big.mark = ","),
+              c("   1,234,567", "  -1,234,567", "          NA"))
+    identical(formatC(1234567L, width = 12, flag = "- ", big.mark = ","),
+              " 1,234,567  ")
+    identical(formatC(c(1234567, 1), format = "f", digits = 1, flag = " ",
+                      big.mark = ","),
+              c(" 1,234,567.0", " 1.0"))
+    identical(formatC(c(1234567L, 1L), flag = " ", big.mark = ",",
+                      preserve.width = "common"),
+              c(" 1,234,567", "         1"))
+    identical(formatC(1234567L, flag = " ", big.mark = ",",
+                      preserve.width = "none"), " 1,234,567")
+    ## as before
+    identical(formatC(c(-1234567L, 1L), flag = " ", big.mark = ","),
+              c("-1,234,567", " 1"))
+    identical(formatC(1234567L, flag = "+ ", big.mark = ","), "+1,234,567")
+})
+
+
 
 
 ## keep at end

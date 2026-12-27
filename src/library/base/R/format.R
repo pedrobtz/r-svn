@@ -222,13 +222,21 @@ formatC <- function (x, digits = NULL, width = NULL,
     if (some.special) r[!Ok] <- format.char(rQ, width = width, flag = flag)
 
     if(nzchar(big.mark) || nzchar(small.mark) || decimal.mark != "." ||
-       !is.null(zero.print) || drop0trailing)
+       !is.null(zero.print) || drop0trailing) {
+	## The blank of flag " " stands for a sign, which prettyNum() must
+	## not drop as padding: it is a "+" there.
+	if(sp <- any(nf == " ") && !any(nf == "+")) {
+	    sp <- Ok & !grepl("^ *-", r)
+	    r[sp] <- sub("^( *) ", "\\1+", r[sp])
+	}
 	r <- prettyNum(r, big.mark = big.mark, big.interval = big.interval,
 		       small.mark = small.mark, small.interval = small.interval,
 		       decimal.mark = decimal.mark, input.d.mark = ".",
 		       preserve.width = preserve.width, zero.print = zero.print,
 		       replace.zero = replace.zero,
 		       drop0trailing = drop0trailing, is.cmplx = FALSE)
+	if(any(sp)) r[sp] <- sub("+", " ", r[sp], fixed = TRUE)
+    }
 
     if (!is.null(x.atr <- attributes(x)))
 	attributes(r) <- x.atr
