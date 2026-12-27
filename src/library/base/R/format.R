@@ -147,7 +147,7 @@ formatC <- function (x, digits = NULL, width = NULL,
 	if(is.null(width)) width <- 0L
 	else if(width < 0L) { flag <- "-"; width <- -width }
 	format.default(x, width=width,
-		       justify = if(flag=="-") "left" else "right")
+		       justify = if(grepl("-", flag, fixed=TRUE)) "left" else "right")
     }
 
     if (!(n <- length(x))) return(character())

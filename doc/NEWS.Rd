@@ -754,6 +754,11 @@
       integer or logical \code{NA} is formatted with a precision, as in
       \code{sprintf("\%.1d", NA_integer_)}, which gave \code{"N"}.  As
       for doubles, the precision is dropped.
+
+      \item \code{formatC()} left-justifies \code{NA}, \code{NaN},
+      \code{Inf} and character strings whenever \code{flag} contains
+      \code{"-"}, not only when it is exactly \code{"-"}: with
+      \code{flag = "-+"}, \code{NA} came out right-justified.
     }
   }
 }

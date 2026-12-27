@@ -5018,6 +5018,21 @@ stopifnot(exprs = {
 })
 
 
+## formatC() left-justified NA, Inf and NaN, and strings, only when 'flag'
+## was exactly "-", not when "-" came with other flags
+stopifnot(exprs = {
+    identical(formatC(c(1L, NA), width = 5, flag = "-+"), c("+1   ", "NA   "))
+    identical(formatC(c(1.5, NA, Inf, NaN), width = 6, flag = "- "),
+              c(" 1.5  ", "NA    ", "Inf   ", "NaN   "))
+    identical(formatC(c(1, NA), width = 5, flag = "0-"), c("1    ", "NA   "))
+    identical(formatC(c("a", NA), width = 4, flag = "-0"), c("a   ", "NA  "))
+    ## as before
+    identical(formatC(c(1L, NA), width = 5, flag = "-"), c("1    ", "NA   "))
+    identical(formatC(c(1L, NA), width = -5, flag = "+"), c("+1   ", "NA   "))
+    identical(formatC(c(1L, NA), width = 5, flag = "+"), c("   +1", "   NA"))
+})
+
+
 
 
 ## keep at end
