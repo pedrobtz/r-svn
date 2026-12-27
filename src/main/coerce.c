@@ -136,7 +136,7 @@ attribute_hidden int IntegerFromComplex(Rcomplex x, int *warn)
 {
     if (ISNAN(x.r) || ISNAN(x.i))
 	return NA_INTEGER;
-    else if (x.r > INT_MAX+1. || x.r <= INT_MIN ) {
+    else if (x.r >= INT_MAX+1. || x.r <= INT_MIN ) {
 	*warn |= WARN_INT_NA;
 	return NA_INTEGER;;
     }

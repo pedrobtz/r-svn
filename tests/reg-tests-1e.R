@@ -4990,6 +4990,18 @@ stopifnot(exprs = {
 options(op)
 
 
+## as.integer(<complex>) cast a real part of exactly 2^31 to int, which is
+## undefined in C: arm64 gave .Machine$integer.max, and x86_64 NA without
+## the warning that as.integer(2^31) gives
+stopifnot(exprs = {
+    identical(suppressWarnings(as.integer(complex(real = c(2^31, -2^31)))),
+              c(NA_integer_, NA))
+    identical(as.integer(complex(real = c(2^31 - 0.5, -2^31 + 0.5))),
+              c(.Machine$integer.max, -.Machine$integer.max))
+})
+tools::assertWarning(as.integer(complex(real = 2^31)), verbose = TRUE)
+
+
 
 
 ## keep at end

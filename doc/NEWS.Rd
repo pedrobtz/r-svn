@@ -743,6 +743,12 @@
       \code{"-nan"} gives \code{NA}, as \code{as.integer(NaN)} does, on
       all platforms.  It cast \code{NaN} to \code{int}, which is
       undefined in C, and gave \code{0} on \samp{arm64}.
+
+      \item \code{as.integer(z)} for a complex \code{z} with real part
+      \code{2^31} gives \code{NA} with a warning, as
+      \code{as.integer(2^31)} does.  It gave
+      \code{.Machine$integer.max} on \samp{arm64}, and \code{NA} without
+      the warning on \samp{x86_64}.
     }
   }
 }
