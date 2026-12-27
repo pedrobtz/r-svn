@@ -185,7 +185,9 @@
       package's initialization routine.
 
       \item New \code{t_or_Sys.time(t)} utility with \code{t} defaulting
-      to the \env{SOURCE_DATE_EPOCH} environment variable allows to provide
+      to the \env{SOURCE_DATE_EPOCH} environment variable
+      and a related \code{.SDE.or.file.mtime()} auxiliary, one of which to
+      be used in \code{srcfilecopy()} provide
       \dQuote{reproducible builds} of \R, thanks to \I{Dirk Eddelbuettel}'s
       \PR{19417} and 5 previous \acronym{PR}s.  Similarly, when creating
       lazy-load databases, a valid \env{SOURCE_DATE_EPOCH} is used as
@@ -264,6 +266,11 @@
       (already available since \R 4.6.0, but not enabled by default)
       controls the reporting of missing \samp{\value} sections, see
       \code{RShowDoc("R-ints#Tools")}.
+
+      \item \command{R CMD check -as-cran} now reports on attempts to
+      strip debugging symbols from the package's shared objects---these
+      are needed for sanitizer checks, and should be left to the package
+      installer (who can use \command{R CMD INSTALL --strip}).
     }
   }
 
@@ -731,6 +738,44 @@
       next method including the internal default method (\PR{18779}).
       Thanks to \I{Aidan Lakshman} for investigating during the 2026
       \I{R Project Sprint}.
+
+      \item \code{as.integer()} of the strings \code{"NaN"} and
+      \code{"-nan"} gives \code{NA}, as \code{as.integer(NaN)} does, on
+      all platforms.  It cast \code{NaN} to \code{int}, which is
+      undefined in C, and gave \code{0} on \samp{arm64}.
+
+      \item \code{as.integer(z)} for a complex \code{z} with real part
+      \code{2^31} gives \code{NA} with a warning, as
+      \code{as.integer(2^31)} does.  It gave
+      \code{.Machine$integer.max} on \samp{arm64}, and \code{NA} without
+      the warning on \samp{x86_64}.
+
+      \item \code{sprintf()} no longer cuts \code{"NA"} short when an
+      integer or logical \code{NA} is formatted with a precision, as in
+      \code{sprintf("\%.1d", NA_integer_)}, which gave \code{"N"}.  As
+      for doubles, the precision is dropped.
+
+      \item \code{formatC()} left-justifies \code{NA}, \code{NaN},
+      \code{Inf} and character strings whenever \code{flag} contains
+      \code{"-"}, not only when it is exactly \code{"-"}: with
+      \code{flag = "-+"}, \code{NA} came out right-justified.
+
+      \item With \code{big.mark}, \code{format()} and \code{formatC()}
+      keep to \code{width} where they can: the marks no longer come on
+      top of the padding.  \code{format(1234567L, width = 12, big.mark =
+      ",")} and \code{formatC(1234567L, width = 12, flag = "-", big.mark
+      = ",")} gave 14 characters.  So \code{prettyNum()} with
+      \code{preserve.width = "common"} now drops padding as
+      \code{"individual"} does, and either drops it on the right too.
+
+      \item \code{formatC(x, flag = " ", big.mark = *)} keeps the blank
+      in front of a number without a sign: \code{formatC(1234567L, flag =
+      " ", big.mark = ",")} gave \code{"1,234,567"}.
+
+      \item \code{sum()} of several integer or logical arguments is
+      integer whenever the total is in the integer range, as documented,
+      also when the total of the first arguments is not:
+      \code{sum(.Machine$integer.max, 1L, -1L)} was double.
     }
   }
 }
@@ -823,7 +868,7 @@
       \item \code{findInterval(x, vec)} now also works when
       \code{length(vec)} and the location found exceed \eqn{2^{30}}{2^30},
       thanks to \I{Eric Brown}'s \PR{19424}.
-      In addition, \code{checkNA = FALSE} now also has the desired effect.
+    }
     }
   }
 }

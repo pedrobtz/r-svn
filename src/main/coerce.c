@@ -136,7 +136,7 @@ attribute_hidden int IntegerFromComplex(Rcomplex x, int *warn)
 {
     if (ISNAN(x.r) || ISNAN(x.i))
 	return NA_INTEGER;
-    else if (x.r > INT_MAX+1. || x.r <= INT_MIN ) {
+    else if (x.r >= INT_MAX+1. || x.r <= INT_MIN ) {
 	*warn |= WARN_INT_NA;
 	return NA_INTEGER;;
     }
@@ -163,7 +163,9 @@ attribute_hidden int IntegerFromString(SEXP x, int *warn)
 	    }
 #else
 	    // behave the same as IntegerFromReal() etc:
-	    if (xdouble >= INT_MAX+1. || xdouble <= INT_MIN ) {
+	    if (ISNAN(xdouble)) // "NaN": casting it to int is undefined
+		return NA_INTEGER;
+	    else if (xdouble >= INT_MAX+1. || xdouble <= INT_MIN ) {
 		*warn |= WARN_INT_NA;
 		return NA_INTEGER;
 	    }

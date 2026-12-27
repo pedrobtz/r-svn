@@ -5006,6 +5006,135 @@ stopifnot(exprs = {
 ## same results as before, which took 2-4 times as long for the tenth name
 
 
+## as.integer(<character>) cast the value of a "NaN" string to int, which
+## is undefined in C: it gave 0 on arm64 (and NA on x86_64 by chance)
+op <- options(warn = 2) # NA without a warning, as as.integer(NaN) gives
+stopifnot(exprs = {
+    identical(as.integer(c("NaN", "-NaN", "nan", " NaN ", "1", NA)),
+              c(NA, NA, NA, NA, 1L, NA))
+    identical(as.vector(c("NaN", "-nan"), "integer"), c(NA_integer_, NA))
+    identical(as.integer(as.character(NaN)), NA_integer_)
+})
+options(op)
+
+
+## as.integer(<complex>) cast a real part of exactly 2^31 to int, which is
+## undefined in C: arm64 gave .Machine$integer.max, and x86_64 NA without
+## the warning that as.integer(2^31) gives
+stopifnot(exprs = {
+    identical(suppressWarnings(as.integer(complex(real = c(2^31, -2^31)))),
+              c(NA_integer_, NA))
+    identical(as.integer(complex(real = c(2^31 - 0.5, -2^31 + 0.5))),
+              c(.Machine$integer.max, -.Machine$integer.max))
+})
+tools::assertWarning(as.integer(complex(real = 2^31)), verbose = TRUE)
+
+
+## sprintf() wrote an integer or logical NA with "%s" but kept the
+## precision, which cut "NA" short: sprintf("%.1d", NA_integer_) gave "N"
+stopifnot(exprs = {
+    identical(sprintf(c("%.1d", "%.0d", "%5.1x", "%-5.3i", "%.1o", "%5d"),
+                      NA_integer_),
+              c("NA", "NA", "   NA", "NA   ", "NA", "   NA"))
+    identical(sprintf(c("%.1d", "%4.0d", "%-4.1i"), NA),
+              c("NA", "  NA", "NA  "))
+    identical(sprintf("%5.*d", 1L, NA_integer_), "   NA")
+    identical(sprintf("%2$.1d|%1$.1d", 1L, NA_integer_), "NA|1")
+    ## as for doubles
+    identical(sprintf(c("%.1f", "%6.1f", "%-6.0e"), c(NA, NaN, -Inf)),
+              c("NA", "   NaN", "-Inf  "))
+})
+
+
+## formatC() left-justified NA, Inf and NaN, and strings, only when 'flag'
+## was exactly "-", not when "-" came with other flags
+stopifnot(exprs = {
+    identical(formatC(c(1L, NA), width = 5, flag = "-+"), c("+1   ", "NA   "))
+    identical(formatC(c(1.5, NA, Inf, NaN), width = 6, flag = "- "),
+              c(" 1.5  ", "NA    ", "Inf   ", "NaN   "))
+    identical(formatC(c(1, NA), width = 5, flag = "0-"), c("1    ", "NA   "))
+    identical(formatC(c("a", NA), width = 4, flag = "-0"), c("a   ", "NA  "))
+    ## as before
+    identical(formatC(c(1L, NA), width = 5, flag = "-"), c("1    ", "NA   "))
+    identical(formatC(c(1L, NA), width = -5, flag = "+"), c("+1   ", "NA   "))
+    identical(formatC(c(1L, NA), width = 5, flag = "+"), c("   +1", "   NA"))
+})
+
+
+## With big.mark, format() and formatC() went past the width: the marks
+## went into the padded string, and preserve.width = "common" dropped no
+## padding for them, nor "individual" the padding on the right
+stopifnot(exprs = {
+    identical(format(1234567L, width = 12, big.mark = ","), "   1,234,567")
+    identical(format(c(1234567L, NA, 1L), width = 12, big.mark = ","),
+              c("   1,234,567", "          NA", "           1"))
+    identical(format(1234567.5, nsmall = 1, width = 14, big.mark = ","),
+              "   1,234,567.5")
+    identical(formatC(1234567L, width = 12, flag = "-", big.mark = ","),
+              "1,234,567   ")
+    identical(formatC(1234567L, width = -12, big.mark = ","), "1,234,567   ")
+    identical(formatC(c(1234567L, 1L), width = 12, big.mark = ",",
+                      preserve.width = "common"),
+              c("   1,234,567", "           1"))
+    identical(prettyNum(c("  1234567", "1234567  ", "1234567"), big.mark = ","),
+              c("1,234,567", "1,234,567", "1,234,567"))
+    identical(prettyNum(c("  1234567", "1234567  "), big.mark = ",",
+                        preserve.width = "individual"),
+              c("1,234,567", "1,234,567"))
+    ## as before: no padding to drop
+    identical(formatC(1234567L, width = 12, big.mark = ","), "   1,234,567")
+    identical(format(c(1234567L, 1L), big.mark = ","), c("1,234,567", "        1"))
+    identical(format(-1234567L, width = 5, big.mark = "'"), "-1'234'567")
+    identical(prettyNum(123456789, big.mark = ","), "123,456,789")
+    identical(prettyNum("  1234567", big.mark = ",", preserve.width = "none"),
+              "  1,234,567")
+})
+
+
+## With big.mark, formatC() dropped the blank of flag " " as padding
+stopifnot(exprs = {
+    identical(formatC(1234567L, flag = " ", big.mark = ","), " 1,234,567")
+    identical(formatC(c(1234567L, -1234567L, NA), width = 12, flag = " ",
+                      big.mark = ","),
+              c("   1,234,567", "  -1,234,567", "          NA"))
+    identical(formatC(1234567L, width = 12, flag = "- ", big.mark = ","),
+              " 1,234,567  ")
+    identical(formatC(c(1234567, 1), format = "f", digits = 1, flag = " ",
+                      big.mark = ","),
+              c(" 1,234,567.0", " 1.0"))
+    identical(formatC(c(1234567L, 1L), flag = " ", big.mark = ",",
+                      preserve.width = "common"),
+              c(" 1,234,567", "         1"))
+    identical(formatC(1234567L, flag = " ", big.mark = ",",
+                      preserve.width = "none"), " 1,234,567")
+    ## as before
+    identical(formatC(c(-1234567L, 1L), flag = " ", big.mark = ","),
+              c("-1,234,567", " 1"))
+    identical(formatC(1234567L, flag = "+ ", big.mark = ","), "+1,234,567")
+})
+
+
+## sum() of integer arguments turned double as soon as the total of the
+## arguments so far was out of the integer range, though ?sum says the
+## result is integer when possible
+m <- .Machine$integer.max
+stopifnot(exprs = {
+    identical(sum(m, 1L, -1L), m)
+    identical(sum(m, 1L, -2L, TRUE), m)
+    identical(sum(-m, -1L, 1L), -m)
+    identical(sum(m, m, -m, -m), 0L)
+    identical(sum(m, 1L, NA), NA_integer_) # as sum(c(m, 1L, NA))
+    identical(sum(m, 1L, -1L, NULL, integer()), m)
+    ## as before: double when the total does not fit
+    identical(sum(m, 1L), 2^31)
+    identical(sum(-m, -1L), -2^31)
+    identical(sum(c(m, 1L, -1L)), m)
+    identical(sum(m, 1L, NA, na.rm = TRUE), 2^31)
+    identical(sum(m, 1L, 0.5), 2^31 + 0.5)
+    identical(sum(m, 1L, NA_real_), NA_real_)
+})
+
+
 
 
 ## keep at end

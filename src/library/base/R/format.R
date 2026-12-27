@@ -147,7 +147,7 @@ formatC <- function (x, digits = NULL, width = NULL,
 	if(is.null(width)) width <- 0L
 	else if(width < 0L) { flag <- "-"; width <- -width }
 	format.default(x, width=width,
-		       justify = if(flag=="-") "left" else "right")
+		       justify = if(grepl("-", flag, fixed=TRUE)) "left" else "right")
     }
 
     if (!(n <- length(x))) return(character())
@@ -222,13 +222,21 @@ formatC <- function (x, digits = NULL, width = NULL,
     if (some.special) r[!Ok] <- format.char(rQ, width = width, flag = flag)
 
     if(nzchar(big.mark) || nzchar(small.mark) || decimal.mark != "." ||
-       !is.null(zero.print) || drop0trailing)
+       !is.null(zero.print) || drop0trailing) {
+	## The blank of flag " " stands for a sign, which prettyNum() must
+	## not drop as padding: it is a "+" there.
+	if(sp <- any(nf == " ") && !any(nf == "+")) {
+	    sp <- Ok & !grepl("^ *-", r)
+	    r[sp] <- sub("^( *) ", "\\1+", r[sp])
+	}
 	r <- prettyNum(r, big.mark = big.mark, big.interval = big.interval,
 		       small.mark = small.mark, small.interval = small.interval,
 		       decimal.mark = decimal.mark, input.d.mark = ".",
 		       preserve.width = preserve.width, zero.print = zero.print,
 		       replace.zero = replace.zero,
 		       drop0trailing = drop0trailing, is.cmplx = FALSE)
+	if(any(sp)) r[sp] <- sub("+", " ", r[sp], fixed = TRUE)
+    }
 
     if (!is.null(x.atr <- attributes(x)))
 	attributes(r) <- x.atr
@@ -438,17 +446,15 @@ prettyNum <-
 	nnc <- nchar(A., "c")
 	d.len <- nnc - nchar(x, "c") # extra space added by 'marks' above
 	if(any(ii <- d.len > 0L)) {
-	    switch(preserve.width,
-		   "individual" = {
-		       ## drop initial blanks preserving original width
-		       ## where possible:
-		       A.[ii] <- vapply(which(ii), function(i)
-					sub(sprintf("^ {1,%d}", d.len[i]), "",
-					    A.[i]), "")
-		   },
-		   "common" = {
-		       A. <- format(A., justify = "right")
-		   })
+	    ## drop as many blanks of padding as the marks added, where
+	    ## possible, leading ones first, then trailing ones (as from
+	    ## formatC(*, flag = "-")), preserving the original width:
+	    a <- A.[ii]; d <- d.len[ii]
+	    nL <- pmin(d, attr(regexpr("^ *", a), "match.length"))
+	    nT <- pmin(d - nL, attr(regexpr(" *$", a), "match.length"))
+	    A.[ii] <- substr(a, nL + 1L, nnc[ii] - nT)
+	    if(preserve.width == "common")
+		A. <- format(A., justify = "right")
 	}
     }
     attributes(A.) <- attributes(x)

@@ -60,6 +60,17 @@ static const char *findspec(const char *str)
 }
 
 
+/* Turn the conversion fmtp into %s without its precision, so that "NA",
+   "NaN", "Inf" and "-Inf" are padded to the width but not cut short. */
+static void NA_conversion(char *fmtp)
+{
+    char *p = Rf_strchr(fmtp, '.');
+    if (p) {
+	*p++ = 's'; *p ='\0';
+    } else
+	fmtp[strlen(fmtp)-1] = 's';
+}
+
 /*   false is success, true is an error: pattern *not* found . */
 static bool checkfmt(const char *fmt, const char *pattern)
 {
@@ -411,7 +422,7 @@ attribute_hidden SEXP do_sprintf(SEXP call, SEXP op, SEXP args, SEXP env)
 				    error(_("invalid format '%s'; %s"), fmtp,
 					  _("use format %d or %i for logical objects"));
 				if (x == NA_LOGICAL) {
-				    fmtp[strlen(fmtp)-1] = 's';
+				    NA_conversion(fmtp);
 				    _my_sprintf("NA")
 				} else {
 				    _my_sprintf(x)
@@ -425,7 +436,7 @@ attribute_hidden SEXP do_sprintf(SEXP call, SEXP op, SEXP args, SEXP env)
 				    error(_("invalid format '%s'; %s"), fmtp,
 					  _("use format %d, %i, %o, %x or %X for integer objects"));
 				if (x == NA_INTEGER) {
-				    fmtp[strlen(fmtp)-1] = 's';
+				    NA_conversion(fmtp);
 				    _my_sprintf("NA")
 				} else {
 				    _my_sprintf(x)
@@ -441,11 +452,7 @@ attribute_hidden SEXP do_sprintf(SEXP call, SEXP op, SEXP args, SEXP env)
 				if (R_FINITE(x)) {
 				    _my_sprintf(x)
 				} else {
-				    char *p = Rf_strchr(fmtp, '.');
-				    if (p) {
-					*p++ = 's'; *p ='\0';
-				    } else
-					fmtp[strlen(fmtp)-1] = 's';
+				    NA_conversion(fmtp);
 				    if (ISNA(x)) {
 					if (strcspn(fmtp, " ") < strlen(fmtp))
 					    _my_sprintf(" NA")
