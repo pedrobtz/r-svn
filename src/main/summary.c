@@ -808,13 +808,13 @@ attribute_hidden SEXP do_summary(SEXP call, SEXP op, SEXP args, SEXP env)
 		    else if(updated) {
 			// iLtmp is LONG_INT i.e. at least 64bit
 			if(ans_type == INTSXP) {
-			    s = (double) iLcum + (double) iLtmp;
-			    if(s > INT_MAX || s < R_INT_MIN ||
-			       iLtmp < -LONG_INT_MAX || LONG_INT_MAX < iLtmp) {
-				ans_type = REALSXP;
-				zcum.r = s;
-				DbgP2(" int_1 switch: zcum.r = s = %g\n", s);
-			    } else if(s < -(double)LONG_INT_MAX || (double)LONG_INT_MAX < s) {
+			    /* The total decides the type, at the end: a partial
+			       sum out of the integer range need not make it
+			       double.  Switch to double only where iLcum would
+			       overflow. */
+			    if((iLtmp > 0 && iLcum > LONG_INT_MAX - iLtmp) ||
+			       (iLtmp < 0 && iLcum < -LONG_INT_MAX - iLtmp)) {
+				s = (double) iLcum + (double) iLtmp;
 				use_isum = false;
 				ans_type = REALSXP;
 				zcum.r = s;
@@ -964,6 +964,15 @@ attribute_hidden SEXP do_summary(SEXP call, SEXP op, SEXP args, SEXP env)
 	}
     }
 
+#ifdef LONG_INT
+    if(iop == 0 && ans_type == INTSXP && (iLcum > INT_MAX || iLcum < R_INT_MIN)) {
+	/* sum() of integer and logical arguments is double only when the
+	   total does not fit in an integer */
+	ans_type = REALSXP;
+	zcum.r = (double) iLcum;
+	DbgP2(" int_1 switch: zcum.r = %g\n", zcum.r);
+    }
+#endif
     ans = allocVector(ans_type, 1);
     switch(ans_type) {
     case INTSXP:   INTEGER(ans)[0] = (iop == 0) ? (int)iLcum : icum; break;

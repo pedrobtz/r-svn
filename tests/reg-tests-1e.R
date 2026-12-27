@@ -5086,6 +5086,27 @@ stopifnot(exprs = {
 })
 
 
+## sum() of integer arguments turned double as soon as the total of the
+## arguments so far was out of the integer range, though ?sum says the
+## result is integer when possible
+m <- .Machine$integer.max
+stopifnot(exprs = {
+    identical(sum(m, 1L, -1L), m)
+    identical(sum(m, 1L, -2L, TRUE), m)
+    identical(sum(-m, -1L, 1L), -m)
+    identical(sum(m, m, -m, -m), 0L)
+    identical(sum(m, 1L, NA), NA_integer_) # as sum(c(m, 1L, NA))
+    identical(sum(m, 1L, -1L, NULL, integer()), m)
+    ## as before: double when the total does not fit
+    identical(sum(m, 1L), 2^31)
+    identical(sum(-m, -1L), -2^31)
+    identical(sum(c(m, 1L, -1L)), m)
+    identical(sum(m, 1L, NA, na.rm = TRUE), 2^31)
+    identical(sum(m, 1L, 0.5), 2^31 + 0.5)
+    identical(sum(m, 1L, NA_real_), NA_real_)
+})
+
+
 
 
 ## keep at end

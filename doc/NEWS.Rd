@@ -771,6 +771,11 @@
       \item \code{formatC(x, flag = " ", big.mark = *)} keeps the blank
       in front of a number without a sign: \code{formatC(1234567L, flag =
       " ", big.mark = ",")} gave \code{"1,234,567"}.
+
+      \item \code{sum()} of several integer or logical arguments is
+      integer whenever the total is in the integer range, as documented,
+      also when the total of the first arguments is not:
+      \code{sum(.Machine$integer.max, 1L, -1L)} was double.
     }
   }
 }
